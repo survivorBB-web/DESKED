@@ -135,7 +135,7 @@ ipcMain.on('nudge', async (_e, which) => {
 ipcMain.handle('key', (_e, fresh) => {
   if (fresh) {
     if (app.isPackaged && !fs.existsSync(KEY)) { // erster Start: Symbol auf den Desktop
-      shell.writeShortcutLink(path.join(app.getPath('desktop'), 'DE$KƎD.lnk'), { target: process.execPath, description: 'iPhone oder iPad als Bildschirm', icon: path.join(__dirname, 'docs', 'icon.ico'), iconIndex: 0 });
+      shell.writeShortcutLink(path.join(app.getPath('desktop'), 'DESKED.lnk'), { target: process.execPath, description: 'iPhone oder iPad als Bildschirm', icon: path.join(__dirname, 'docs', 'icon.ico'), iconIndex: 0 });
     }
     fs.writeFileSync(KEY, fresh);
   }
@@ -146,7 +146,7 @@ ipcMain.handle('key', (_e, fresh) => {
 ipcMain.handle('allow', async () => {
   if (win.isMinimized()) win.restore();
   win.flashFrame(true);
-  const { response } = await dialog.showMessageBox(win, { type: 'question', title: 'DE$KƎD', message: 'Neues Gerät verbinden?',
+  const { response } = await dialog.showMessageBox(win, { type: 'question', title: 'DESKED', message: 'Neues Gerät verbinden?',
     detail: 'Jemand hat den richtigen Code eingegeben. Klick nur auf „Verbinden“, wenn du das gerade selbst warst.\n\nDas Gerät sieht danach deinen Bildschirm und die geteilte Zwischenablage und kann Stream Deck und Soundboard bedienen, bis du „Alle Geräte abmelden“ wählst.',
     buttons: ['Verbinden', 'Ablehnen'], defaultId: 1, cancelId: 1, noLink: true, signal: AbortSignal.timeout(60000) });
   return response === 0;
@@ -316,8 +316,8 @@ ipcMain.handle('usage', (_e, bytes) => {
   if (now.paused && !warned) {
     warned = true;
     if (win.isMinimized()) win.restore();
-    dialog.showMessageBox(win, { type: 'warning', title: 'DE$KƎD', message: '999 GB über Cloudflare verbraucht',
-      detail: 'Die Umleitung ist jetzt pausiert, damit dir keine Kosten entstehen. Ab 1.000 GB im Monat verlangt Cloudflare Geld.\n\nIm gleichen WLAN funktioniert DE$KƎD weiter. Die Umleitung geht von selbst wieder an, sobald die letzten 31 Tage unter 999 GB liegen.' });
+    dialog.showMessageBox(win, { type: 'warning', title: 'DESKED', message: '999 GB über Cloudflare verbraucht',
+      detail: 'Die Umleitung ist jetzt pausiert, damit dir keine Kosten entstehen. Ab 1.000 GB im Monat verlangt Cloudflare Geld.\n\nIm gleichen WLAN funktioniert DESKED weiter. Die Umleitung geht von selbst wieder an, sobald die letzten 31 Tage unter 999 GB liegen.' });
   }
   return now;
 });
@@ -359,7 +359,7 @@ else {
     });
     win = new BrowserWindow({
       width: 420, height: 760, useContentSize: true, resizable: false, maximizable: false, autoHideMenuBar: true,
-      backgroundColor: '#F3F5FA', title: 'DE$KƎD', icon: path.join(__dirname, 'docs', 'icon.ico'),
+      backgroundColor: '#F3F5FA', title: 'DESKED', icon: path.join(__dirname, 'docs', 'icon.ico'),
       webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false },
     });
     win.setMenu(null);

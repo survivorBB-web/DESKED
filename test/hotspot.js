@@ -1,5 +1,5 @@
 // Der Weg „iPhone gibt dem PC das Internet“: Das Gerät nennt nur eine Adresse, die der PC nicht auflösen kann, der PC klopft selbst an.
-// DE$KƎD vorher mit --remote-debugging-port=9333 starten, dann: electron\electron.exe test\hotspot.js <Datenordner>
+// DESKED vorher mit --remote-debugging-port=9333 starten, dann: electron\electron.exe test\hotspot.js <Datenordner>
 require('./still.js');
 const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');

@@ -1,4 +1,4 @@
-// Drücken, Öffnen, Screenshot: prüft das Hilfsprogramm am echten Windows. DE$KƎD vorher mit --remote-debugging-port=9333 starten, dann: electron\electron.exe test\tasten.js
+// Drücken, Öffnen, Screenshot: prüft das Hilfsprogramm am echten Windows. DESKED vorher mit --remote-debugging-port=9333 starten, dann: electron\electron.exe test\tasten.js
 // Mit „fenster <Datei>“ ist dieses Skript selbst das Programm, das geöffnet wird: Es stellt sich auf den zweiten Bildschirm und meldet, wo es landet.
 require('./still.js');
 const { app, BrowserWindow, globalShortcut, screen, shell } = require('electron');

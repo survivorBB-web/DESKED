@@ -1,4 +1,4 @@
-// Misst, was andere über das virtuelle Mikrofon hören. Braucht VB-CABLE. DE$KƎD vorher mit --remote-debugging-port=9333 starten, dann:
+// Misst, was andere über das virtuelle Mikrofon hören. Braucht VB-CABLE. DESKED vorher mit --remote-debugging-port=9333 starten, dann:
 // electron\electron.exe test\ton.js <Datenordner>
 // Statt deiner Stimme spricht ein Prüfton (1000 Hz), der Sound ist ein zweiter (3000 Hz, voll ausgesteuert). Aus dem Lautsprecher kommt nichts.
 require('./still.js');

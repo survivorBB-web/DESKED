@@ -30,7 +30,7 @@ function render() {
   $('status').textContent = error || (busy ? 'Bildschirm wird umgeschaltet …'
     : names.length ? `Verbunden: ${names.join(', ')}${all.some((p) => p.relayed) ? ' (über Cloudflare)' : ''}`
     : !online ? 'Keine Verbindung ins Internet.'
-    : waiting.length ? `Wartet auf ${[...new Set(waiting)].join(' oder ')}. Öffne dort DE$KƎD, der Code ist nur für neue Geräte.` : 'Bereit. So verbindest du dein iPhone oder iPad:');
+    : waiting.length ? `Wartet auf ${[...new Set(waiting)].join(' oder ')}. Öffne dort DESKED, der Code ist nur für neue Geräte.` : 'Bereit. So verbindest du dein iPhone oder iPad:');
   if (!all.includes(chosen)) chosen = all[0] || null;
   $('who').textContent = chosen ? title(chosen) : '';
   document.querySelectorAll('[data-role]').forEach((b) => {
@@ -549,7 +549,7 @@ $('fresh').onclick = () => { if (!confirm('Alle Geräte abmelden? Jedes Gerät b
   freshKey(); };
 
 // ---- Geteilte Zwischenablage ----
-// Der Verlauf lebt nur, solange DE$KƎD läuft. Er steht in keiner Datei, weil auch Passwörter darin landen können.
+// Der Verlauf lebt nur, solange DESKED läuft. Er steht in keiner Datei, weil auch Passwörter darin landen können.
 const items = [];
 let instant = localStorage.getItem('live') === 'an', typed = false, typing;
 const post = (item, extra) => JSON.stringify({ t: 'clip', ...item, ...extra });

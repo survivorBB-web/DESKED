@@ -1,4 +1,4 @@
-// Mehrere Geräte zugleich mit eigener Aufgabe, Stream Deck, Soundboard. DE$KƎD vorher mit --remote-debugging-port=9333 starten, dann:
+// Mehrere Geräte zugleich mit eigener Aufgabe, Stream Deck, Soundboard. DESKED vorher mit --remote-debugging-port=9333 starten, dann:
 // electron\electron.exe test\geraete.js <Datenordner> [erweitern]   Mit „erweitern“ schaltet der Test den zweiten Bildschirm ein.
 require('./still.js');
 const { app, BrowserWindow, session } = require('electron');

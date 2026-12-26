@@ -1,4 +1,4 @@
-﻿# Packt DE$KƎD mit Electron in eine ZIP-Datei für Windows. Aufruf: build.ps1 -Electron <Ordner> -Out <Datei.zip>
+﻿# Packt DESKED mit Electron in eine ZIP-Datei für Windows. Aufruf: build.ps1 -Electron <Ordner> -Out <Datei.zip>
 param([string]$Electron = "$PSScriptRoot\electron", [string]$Out = "$PSScriptRoot\build\DESKED-PC.zip")
 $ErrorActionPreference = 'Stop'
 $work = Join-Path (Split-Path $Out) 'DESKED'

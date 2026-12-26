@@ -1,5 +1,5 @@
 // Bedient das Soundboard wie ein Mensch: am PC-Fenster mit der Maus, am Gerät mit dem Finger. Lädt einen Sound von MyInstants, braucht also Internet.
-// DE$KƎD mit eigenem Datenordner und --remote-debugging-port=9333 starten, dann: electron\electron.exe test\brett.js <Datenordner>
+// DESKED mit eigenem Datenordner und --remote-debugging-port=9333 starten, dann: electron\electron.exe test\brett.js <Datenordner>
 // Am PC-Lautsprecher bleibt es still. Der gelöschte Testsound liegt danach im Papierkorb von Windows.
 require('./still.js');
 const { app, BrowserWindow } = require('electron');
@@ -59,7 +59,7 @@ app.whenReady().then(async () => {
   await run("(async () => { await board.mix(false); board.volume('ears', 0); board.restart(false); await pc.sounds([]); await loadSounds(); show('sound'); })()");
   await is('Neue Dateien stehen ohne Kategorie da', '-:abcde');
 
-  await sleep(800); // DE$KƎD bemerkt die neuen Dateien auch von selbst
+  await sleep(800); // DESKED bemerkt die neuen Dateien auch von selbst
   const pc = hands(cdp, run, false);
   await shot('pc-abspielen');
   // ---- Tippen: stoppt oder startet neu ----

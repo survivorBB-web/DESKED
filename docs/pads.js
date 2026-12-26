@@ -43,7 +43,7 @@ function drawPads() {
     part.append(head, keys);
     return part;
   }));
-  document.getElementById('none').textContent = padItems.length ? '' : 'Noch keine Tasten. Klick am PC in DE$KƎD auf „Stream Deck“.';
+  document.getElementById('none').textContent = padItems.length ? '' : 'Noch keine Tasten. Klick am PC in DESKED auf „Stream Deck“.';
   drawTone();
 }
 function padKey(b) {

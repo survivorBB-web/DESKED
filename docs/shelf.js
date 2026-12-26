@@ -289,7 +289,7 @@ function openShelf({ root, scroller, send }) {
         const waiting = taking.size;
         taking.clear(); // brach die Verbindung ab, kommt auf „Lädt …“ keine Antwort mehr
         const next = m.groups || [{ id: '', name: '', items: m.items }];
-        edit.hidden = !m.groups; // DE$KƎD 1.6 am PC kann noch nicht bearbeiten
+        edit.hidden = !m.groups; // DESKED 1.6 am PC kann noch nicht bearbeiten
         if (JSON.stringify(next) !== JSON.stringify(groups)) { groups = next; draw(); } else if (waiting) drawHits();
         if (view === 'find' && !found) send({ t: 'find', text: asked }); // die Antwort ging mit der Verbindung verloren
         // ein Neuaufbau ohne Grund verschluckt den Tipp, der gerade läuft

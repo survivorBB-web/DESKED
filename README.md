@@ -1,4 +1,4 @@
-# DE$KƎD
+# DESKED
 
 iPhone oder iPad als Bildschirm, Stream Deck und Soundboard für den Windows-PC, direkt im Browser. Beide Geräte brauchen nur Internet, sie müssen nicht im gleichen Netz sein.
 
@@ -13,20 +13,20 @@ iPhone oder iPad als Bildschirm, Stream Deck und Soundboard für den Windows-PC,
 
 ## Benutzen
 
-1. [DE$KƎD für Windows laden](https://github.com/survivorBB-web/Zweitbild/releases/latest/download/DESKED-PC.zip), entpacken und „DESKED“ starten. Beim ersten Start legt es ein Symbol auf den Desktop. Windows warnt, weil die App nicht signiert ist: „Weitere Informationen“, dann „Trotzdem ausführen“.
+1. [DESKED für Windows laden](https://github.com/survivorBB-web/Zweitbild/releases/latest/download/DESKED-PC.zip), entpacken und „DESKED“ starten. Beim ersten Start legt es ein Symbol auf den Desktop. Windows warnt, weil die App nicht signiert ist: „Weitere Informationen“, dann „Trotzdem ausführen“.
 2. Beim ersten Mal den QR-Code am PC mit iPhone oder iPad scannen. Er öffnet die Seite in Safari. Dort „Teilen“, dann „Zum Home-Bildschirm“.
-3. DE$KƎD vom Home-Bildschirm öffnen und den 6-stelligen Code vom PC eintippen. Das Gerät merkt ihn sich, danach verbindet es sich von selbst.
+3. DESKED vom Home-Bildschirm öffnen und den 6-stelligen Code vom PC eintippen. Das Gerät merkt ihn sich, danach verbindet es sich von selbst.
 
-Auf dem iPhone erlaubt Safari Vollbild nur für das Bild selbst, die Leiste ist dann nicht erreichbar. Text vom PC steht sofort im Verlauf. In die Zwischenablage des Geräts kommt er erst mit einem Tipp aufs Bild oder auf den Eintrag. Beim „Einfügen“ fragt iOS nach. Beides verlangt Safari so. Der Verlauf steht in keiner Datei und ist weg, sobald DE$KƎD am PC beendet wird.
+Auf dem iPhone erlaubt Safari Vollbild nur für das Bild selbst, die Leiste ist dann nicht erreichbar. Text vom PC steht sofort im Verlauf. In die Zwischenablage des Geräts kommt er erst mit einem Tipp aufs Bild oder auf den Eintrag. Beim „Einfügen“ fragt iOS nach. Beides verlangt Safari so. Der Verlauf steht in keiner Datei und ist weg, sobald DESKED am PC beendet wird.
 
 ## Soundboard und Mikrofon
 
 Damit andere die Sounds hören, braucht der PC das kostenlose virtuelle Kabel [VB-CABLE](https://vb-audio.com/Cable/).
 
-1. In DE$KƎD auf „Soundboard“ klicken, dann auf „Mikrofon“. Mikrofon und Kopfhörer wählen, „Virtuelles Mikrofon“ einschalten.
+1. In DESKED auf „Soundboard“ klicken, dann auf „Mikrofon“. Mikrofon und Kopfhörer wählen, „Virtuelles Mikrofon“ einschalten.
 2. In Discord oder im Spiel als Mikrofon „CABLE Output“ wählen. Rauschunterdrückung und Echounterdrückung dort ausschalten, sonst filtern sie die Sounds weg.
 
-Die Stimme läuft unverändert durch. Sounds werden auf Sprachlautstärke gebracht und dazugemischt. Man selbst hört nur die Sounds. DE$KƎD muss dafür offen bleiben. Gemessen braucht sie rund 0,1 Sekunden bis zu Discord oder zum Spiel.
+Die Stimme läuft unverändert durch. Sounds werden auf Sprachlautstärke gebracht und dazugemischt. Man selbst hört nur die Sounds. DESKED muss dafür offen bleiben. Gemessen braucht sie rund 0,1 Sekunden bis zu Discord oder zum Spiel.
 
 **Sounds ordnen:** Auf „Bearbeiten“ klicken. Ziehen verschiebt, am Gerät vorher kurz gedrückt halten. Antippen wählt aus, auch mehrere; unten erscheinen dann die Auswahl der Kategorie und „Löschen“. Gelöschte Sounds liegen im Papierkorb von Windows. Wer eine Kategorie entfernt, behält ihre Sounds.
 
@@ -34,7 +34,7 @@ Die Stimme läuft unverändert durch. Sounds werden auf Sprachlautstärke gebrac
 
 ## Das iPhone gibt dem PC das Internet
 
-Das iPhone bleibt am Hotspot (USB-Kabel) und geht nicht ins WLAN des PCs, sonst verliert der PC sein Internet. DE$KƎD sucht das iPhone direkt am Kabel. Klappt das nicht, läuft das Bild über die Umleitung, falls eine eingerichtet ist.
+Das iPhone bleibt am Hotspot (USB-Kabel) und geht nicht ins WLAN des PCs, sonst verliert der PC sein Internet. DESKED sucht das iPhone direkt am Kabel. Klappt das nicht, läuft das Bild über die Umleitung, falls eine eingerichtet ist.
 
 ## Wie die Verbindung läuft
 
@@ -46,7 +46,7 @@ Bild und Zwischenablage gehen danach direkt von Gerät zu Gerät (WebRTC, versch
 
 **Umleitung:** Manche Netze lassen keinen direkten Weg zu, zum Beispiel Handy-Hotspots. Die App zeigt dann „Dieses Netz blockiert die Verbindung“. Dagegen hilft ein Umleitungsserver (TURN) von Cloudflare mit eigenem Konto: am PC auf „Andere Netze“ klicken und dort Key ID und Secret eintragen. Beides bleibt auf dem PC, von Windows verschlüsselt. Geräte bekommen nur Zugangsdaten, die nach 24 Stunden verfallen. Cloudflare sieht das Bild nicht, es bleibt von Gerät zu Gerät verschlüsselt. [1.000 GB im Monat sind frei, danach 0,05 $ je GB](https://developers.cloudflare.com/realtime/sfu/platform/pricing/) (Stand Dezember 2026). Die App zählt mit, was über die Umleitung läuft. Sind es in den letzten 31 Tagen 999 GB, warnt sie und pausiert die Umleitung. Gezählt wird nur dieser PC.
 
-**Wer einmal gekoppelt ist, sieht den Bildschirm, solange DE$KƎD läuft.** „Alle Geräte abmelden“ am PC macht alle Kopplungen ungültig.
+**Wer einmal gekoppelt ist, sieht den Bildschirm, solange DESKED läuft.** „Alle Geräte abmelden“ am PC macht alle Kopplungen ungültig.
 
 ## Voraussetzungen
 
@@ -58,4 +58,4 @@ Bild und Zwischenablage gehen danach direkt von Gerät zu Gerät (WebRTC, versch
 
 [Electron](https://github.com/electron/electron/releases) 41.3.0 nach `electron\` entpacken und mit `electron\electron.exe .` starten. `build.ps1` packt die ZIP-Datei. Ein Tag wie `v1.1.0` auf GitHub baut und veröffentlicht sie automatisch.
 
-Prüfen: DE$KƎD starten, dann `electron\electron.exe test\e2e.js`. Der Durchlauf verbindet sich wie ein echtes Gerät und testet Schlüssel, Spiegeln, Erweitern und Zwischenablage. Koppeln per Code und Vollbild prüfen `node test\pair.test.js` und `test\code.js`, Anordnung und Bildform `node test\arrange.test.js` und `test\anordnen.js`, die geteilte Zwischenablage `node test\clips.test.js` und `test\ablage.js`, den Verbrauchszähler `node test\usage.test.js`. Mehrere Geräte und ihre Aufgaben prüft `test\geraete.js`, das Soundboard samt Kategorien und MyInstants `node test\shelf.test.js` und `test\brett.js`, das Stream Deck `node test\deck.test.js` und `test\tasten.js`, den Klang am virtuellen Mikrofon `test\ton.js`, den Weg zum iPhone als Hotspot `test\hotspot.js`. Die Umleitung prüfen `node test\relay.test.js` und, mit einem eigenen kleinen TURN-Server, `test\umleitung.js` (DE$KƎD für alle außer `e2e.js` mit `--remote-debugging-port=9333` starten).
+Prüfen: DESKED starten, dann `electron\electron.exe test\e2e.js`. Der Durchlauf verbindet sich wie ein echtes Gerät und testet Schlüssel, Spiegeln, Erweitern und Zwischenablage. Koppeln per Code und Vollbild prüfen `node test\pair.test.js` und `test\code.js`, Anordnung und Bildform `node test\arrange.test.js` und `test\anordnen.js`, die geteilte Zwischenablage `node test\clips.test.js` und `test\ablage.js`, den Verbrauchszähler `node test\usage.test.js`. Mehrere Geräte und ihre Aufgaben prüft `test\geraete.js`, das Soundboard samt Kategorien und MyInstants `node test\shelf.test.js` und `test\brett.js`, das Stream Deck `node test\deck.test.js` und `test\tasten.js`, den Klang am virtuellen Mikrofon `test\ton.js`, den Weg zum iPhone als Hotspot `test\hotspot.js`. Die Umleitung prüfen `node test\relay.test.js` und, mit einem eigenen kleinen TURN-Server, `test\umleitung.js` (DESKED für alle außer `e2e.js` mit `--remote-debugging-port=9333` starten).

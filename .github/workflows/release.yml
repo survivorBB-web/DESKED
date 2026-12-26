@@ -19,4 +19,4 @@ jobs:
           Expand-Archive electron.zip electron
           ./build.ps1
           Copy-Item build/DESKED-PC.zip build/Zweitbild-PC.zip # alte Links gehen weiter
-          gh release create $env:GITHUB_REF_NAME build/DESKED-PC.zip build/Zweitbild-PC.zip --title "DE`$KƎD $env:GITHUB_REF_NAME" --notes "ZIP-Datei laden, entpacken, DESKED starten. Anleitung: https://survivorbb-web.github.io/Zweitbild/"
+          gh release create $env:GITHUB_REF_NAME build/DESKED-PC.zip build/Zweitbild-PC.zip --title "DESKED $env:GITHUB_REF_NAME" --notes "ZIP-Datei laden, entpacken, DESKED starten. Anleitung: https://survivorbb-web.github.io/Zweitbild/"

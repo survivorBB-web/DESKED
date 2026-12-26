@@ -46,7 +46,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     await assert.rejects(enterCode('123456', open), /denied/);
     ja = true; bedenkzeit = 0; ears.delete(spaeter);
     other.close();
-    for (let i = 0; i < 9; i++) await assert.rejects(enterCode('00000' + i, open, 500), /wrong/);
+    for (let i = 0; i < 9; i++) await assert.rejects(enterCode('00000' + i, open), /wrong/); // volle Wartezeit wie in der App, 500 ms reichten auf einem ausgelasteten PC nicht
     await assert.rejects(enterCode('123456', open, 500), /silent/); // nach 10 falschen in einer Minute schweigt der PC
     host.close();
     await assert.rejects(enterCode('123456', open, 500), /silent/); // Code nicht mehr angezeigt

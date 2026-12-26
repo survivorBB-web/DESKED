@@ -1,4 +1,4 @@
-// Geteilte Zwischenablage: Senden, Verlauf, Live. DE$KƎD vorher mit --remote-debugging-port=9333 starten, dann: electron\electron.exe test\ablage.js <Datenordner>
+// Geteilte Zwischenablage: Senden, Verlauf, Live. DESKED vorher mit --remote-debugging-port=9333 starten, dann: electron\electron.exe test\ablage.js <Datenordner>
 require('./still.js');
 const { app, BrowserWindow, clipboard } = require('electron');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');

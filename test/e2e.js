@@ -1,4 +1,4 @@
-// Durchlauf mit dem echten Programm: DE$KƎD muss laufen. Start: electron\electron.exe test\e2e.js [Adresse der Seite]
+// Durchlauf mit dem echten Programm: DESKED muss laufen. Start: electron\electron.exe test\e2e.js [Adresse der Seite]
 // Die Zwischenablage der Testseite ist nachgebaut, weil sie sonst dieselbe wie die des PCs wäre.
 require('./still.js');
 const { app, BrowserWindow, clipboard, screen } = require('electron');
