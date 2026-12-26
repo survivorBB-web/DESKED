@@ -8,14 +8,17 @@ const relay = require('./relay.js');
 const usage = require('./usage.js');
 const { place } = require('./arrange.js');
 const deck = require('./deck.js');
+const { tidy, fileName } = require('./docs/shelf.js');
 
 const run = promisify(execFile);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const DATA = app.isPackaged ? app.getPath('userData') : path.join(__dirname, 'data'); // bleibt beim Update erhalten
+// Bleibt beim Update erhalten. Der Ordner heißt nach package.json weiter „Zweitbild“, sonst wären Kopplungen, Tasten und Sounds weg.
+const DATA = app.isPackaged ? app.getPath('userData') : path.join(__dirname, 'data');
 const KEY = path.join(DATA, 'schluessel.txt');
 const RELAY = path.join(DATA, 'umleitung'); // von Windows für dieses Benutzerkonto verschlüsselt
 const PLACE = path.join(DATA, 'anordnung.json'); // Mittelpunkt des zweiten Bildschirms, von Hand geschoben
 const SOUNDS = path.join(DATA, 'sounds');
+const SHELF = path.join(DATA, 'soundboard.json'); // Kategorien und Reihenfolge
 const DECK = path.join(DATA, 'tasten.json');
 const ON_FLAG = path.join(DATA, 'erweitern-an');
 const VDD_XML = 'C:\\VirtualDisplayDriver\\vdd_settings.xml';
@@ -132,7 +135,7 @@ ipcMain.on('nudge', async (_e, which) => {
 ipcMain.handle('key', (_e, fresh) => {
   if (fresh) {
     if (app.isPackaged && !fs.existsSync(KEY)) { // erster Start: Symbol auf den Desktop
-      shell.writeShortcutLink(path.join(app.getPath('desktop'), 'Zweitbild.lnk'), { target: process.execPath, description: 'iPhone oder iPad als Bildschirm', icon: path.join(__dirname, 'docs', 'icon.ico'), iconIndex: 0 });
+      shell.writeShortcutLink(path.join(app.getPath('desktop'), 'DE$KƎD.lnk'), { target: process.execPath, description: 'iPhone oder iPad als Bildschirm', icon: path.join(__dirname, 'docs', 'icon.ico'), iconIndex: 0 });
     }
     fs.writeFileSync(KEY, fresh);
   }
@@ -143,7 +146,7 @@ ipcMain.handle('key', (_e, fresh) => {
 ipcMain.handle('allow', async () => {
   if (win.isMinimized()) win.restore();
   win.flashFrame(true);
-  const { response } = await dialog.showMessageBox(win, { type: 'question', title: 'Zweitbild', message: 'Neues Gerät verbinden?',
+  const { response } = await dialog.showMessageBox(win, { type: 'question', title: 'DE$KƎD', message: 'Neues Gerät verbinden?',
     detail: 'Jemand hat den richtigen Code eingegeben. Klick nur auf „Verbinden“, wenn du das gerade selbst warst.\n\nDas Gerät sieht danach deinen Bildschirm und die geteilte Zwischenablage und kann Stream Deck und Soundboard bedienen, bis du „Alle Geräte abmelden“ wählst.',
     buttons: ['Verbinden', 'Ablehnen'], defaultId: 1, cancelId: 1, noLink: true, signal: AbortSignal.timeout(60000) });
   return response === 0;
@@ -168,10 +171,11 @@ function tool(...args) {
 function firstDeck() {
   const list = deck.starter(), menus = [process.env.APPDATA, process.env.ProgramData].map((d) => path.join(d, 'Microsoft', 'Windows', 'Start Menu', 'Programs'));
   const links = menus.flatMap((d) => { try { return fs.readdirSync(d, { recursive: true }).map((f) => path.join(d, f)); } catch { return []; } });
-  for (const [id, name] of [['discord', 'Discord'], ['spotify', 'Spotify'], ['steam', 'Steam'], ['obs', 'OBS Studio']]) {
-    const what = links.find((f) => path.basename(f).toLowerCase().startsWith(name.toLowerCase()) && f.toLowerCase().endsWith('.lnk') && !/uninstall|deinstall/i.test(f));
+  for (const [id, name, file] of [['discord', 'Discord', /^discord\.lnk$/i], ['spotify', 'Spotify', /^spotify\.lnk$/i], ['steam', 'Steam', /^steam\.lnk$/i], ['obs', 'OBS Studio', /^obs studio.*\.lnk$/i], ['opera', 'Opera', /^(browser )?opera( gx)?([- ]browser)?\.lnk$/i], ['claude', 'Claude', /^claude\.lnk$/i]]) {
+    const what = links.find((f) => file.test(path.basename(f)) && !/uninstall|deinstall/i.test(f));
     if (what) list.push({ id, name, type: 'open', what });
   }
+  if (!list.some((b) => b.id === 'claude') && fs.existsSync(path.join(process.env.LOCALAPPDATA, 'Packages', 'Claude_pzs8sxrjxfjjc'))) list.push({ id: 'claude', name: 'Claude', type: 'open', what: 'shell:AppsFolder\\Claude_pzs8sxrjxfjjc!Claude' });
   return list;
 }
 const saveDeck = (list) => fs.writeFileSync(DECK, JSON.stringify(deck.clean(list), null, 1));
@@ -184,7 +188,7 @@ async function screenshot() {
   const shot = (await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width, height } })).find((s) => s.display_id === String(d.id)).thumbnail;
   const dir = path.join(app.getPath('pictures'), 'Screenshots'), t = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString();
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(path.join(dir, `Zweitbild ${t.slice(0, 10)} ${t.slice(11, 23).replace(/[:.]/g, '-')}.png`), shot.toPNG());
+  fs.writeFileSync(path.join(dir, `DESKED ${t.slice(0, 10)} ${t.slice(11, 23).replace(/[:.]/g, '-')}.png`), shot.toPNG());
   await clipboard.writeImage?.(shot);
   return 'Gespeichert unter Bilder, Screenshots';
 }
@@ -204,15 +208,22 @@ ipcMain.handle('press', async (_e, id) => {
       if (b.what === 'lock') await tool('lock');
       else if (keys) await tool('keys', ...keys, ...(twice ? keys : []));
     } else {
-      if (b.type === 'open' && !fs.existsSync(b.what)) return `${b.name} wurde nicht gefunden`;
+      if (b.type === 'open' && !deck.STORE_APP.test(b.what) && !fs.existsSync(b.what)) return `${b.name} wurde nicht gefunden`;
       tool('open', b.what).catch((e) => console.error(e.message)); // schaut noch 10 s, dass das Fenster auf dem Hauptbildschirm landet
     }
   } catch (e) { console.error(e); return 'Das hat am PC nicht geklappt'; }
 });
+// Programmdatei einer App aus dem Microsoft Store. Ihr Ordner heißt nach jedem Update anders.
+async function storeApp(family, id) {
+  const { stdout } = await run('powershell.exe', ['-NoProfile', '-Command', `$p = Get-AppxPackage | Where-Object PackageFamilyName -eq '${family}'; Join-Path $p.InstallLocation ((Get-AppxPackageManifest $p).Package.Applications.Application | Where-Object Id -eq '${id}').Executable`], { windowsHide: true });
+  return stdout.trim();
+}
 ipcMain.handle('icon', async (_e, id) => {
   const b = buttons().find((x) => x.id === id && x.type === 'open');
   if (!b) return '';
   let file = b.what;
+  const store = deck.STORE_APP.exec(file);
+  if (store) file = await storeApp(store[1], store[2]).catch(() => '');
   try { file = shell.readShortcutLink(file).target || file; } catch { /* keine Verknüpfung */ } // das Programm selbst hat ein größeres Symbol
   try { return (await app.getFileIcon(file, { size: 'large' })).toDataURL(); } catch { return ''; }
 });
@@ -222,12 +233,56 @@ ipcMain.handle('choose-program', async () => {
 });
 
 // ---- Soundboard ----
+const MAX_SOUNDS = 500; // darüber wird die Liste zu groß für eine Nachricht ans Gerät
 const isSound = /\.(mp3|wav|ogg|m4a|aac|flac|opus|webm)$/i;
-const sounds = () => fs.readdirSync(SOUNDS).filter((f) => isSound.test(f)).sort((a, b) => a.localeCompare(b, 'de', { numeric: true })).slice(0, 300);
-ipcMain.handle('sounds', () => sounds());
+const sounds = () => fs.readdirSync(SOUNDS).filter((f) => isSound.test(f)).sort((a, b) => a.localeCompare(b, 'de', { numeric: true })).slice(0, MAX_SOUNDS);
+ipcMain.handle('sounds', (_e, groups) => {
+  if (groups) fs.writeFileSync(SHELF, JSON.stringify(tidy(groups, sounds()), null, 1));
+  let known = null;
+  try { known = JSON.parse(fs.readFileSync(SHELF, 'utf8')); } catch { /* noch nichts geordnet */ }
+  return tidy(known, sounds());
+});
+ipcMain.handle('sounds-drop', async (_e, names) => { // in den Papierkorb von Windows, nie endgültig
+  let gone = 0;
+  try { for (const name of names) if (sounds().includes(name)) { await shell.trashItem(path.join(SOUNDS, name)); gone++; } } catch (e) { console.error(e); return 'Der Sound ließ sich nicht löschen'; }
+  return gone > 1 ? `${gone} Sounds liegen im Papierkorb des PCs` : gone ? 'Der Sound liegt im Papierkorb des PCs' : '';
+});
 ipcMain.handle('sound', (_e, name) => {
   if (!sounds().includes(name) || fs.statSync(path.join(SOUNDS, name)).size > 60e6) throw new Error('Unbekannter Sound');
   return new Uint8Array(fs.readFileSync(path.join(SOUNDS, name)));
+});
+// MyInstants: Die Suchseite ist öffentlich, die Sounds sind einfache Dateien. Geladen wird nur von dort und nur aus dem Ordner der Sounds.
+const INSTANTS = 'https://www.myinstants.com', MAX_SOUND = 15e6;
+const fromInstants = (url, options) => net.fetch(url, { ...options, credentials: 'omit', signal: AbortSignal.timeout(15000) });
+ipcMain.handle('find', async (_e, text) => {
+  const link = /myinstants\.com\/(?:\w+\/)?instant\/([^/?#]+?)(?:-\d+)?(?:[/?#]|$)/i.exec(text)?.[1]; // ein kopierter Link geht auch
+  const words = (link ? link.replace(/-/g, ' ') : text).slice(0, 200);
+  try {
+    const r = await fromInstants(words ? `${INSTANTS}/en/search/?name=${encodeURIComponent(words)}` : `${INSTANTS}/en/index/de/`);
+    if (r.status === 404) return { html: '' }; // so antwortet die Suche ohne Treffer
+    if (!r.ok) throw new Error('Status ' + r.status);
+    return { html: await r.text() };
+  } catch (e) { console.error('MyInstants:', e.message); return { error: 'MyInstants antwortet gerade nicht. Versuch es gleich noch einmal.' }; }
+});
+async function instant(file) {
+  const url = new URL(file, INSTANTS);
+  if (url.origin !== INSTANTS || !/^\/media\/sounds\/[^/\\]+$/.test(url.pathname) || !isSound.test(url.pathname)) throw new Error('Unbekannter Sound');
+  const r = await fromInstants(url.href, { redirect: 'error' });
+  if (!r.ok || !/^(audio|video|application\/octet-stream)/.test(r.headers.get('content-type')) || Number(r.headers.get('content-length')) > MAX_SOUND) throw new Error('Kein Sound, Status ' + r.status);
+  const data = new Uint8Array(await r.arrayBuffer());
+  if (data.length > MAX_SOUND) throw new Error('Zu groß');
+  return { data, type: path.extname(url.pathname).toLowerCase() };
+}
+ipcMain.handle('peek', async (_e, file) => (await instant(file)).data);
+ipcMain.handle('take', async (_e, file, title) => {
+  if (sounds().length >= MAX_SOUNDS) return { error: `Mehr als ${MAX_SOUNDS} Sounds gehen nicht.` };
+  try {
+    const { data, type } = await instant(file), name = fileName(title);
+    for (let n = 1; ; n++) {
+      const full = (n > 1 ? `${name} ${n}` : name) + type;
+      try { fs.writeFileSync(path.join(SOUNDS, full), data, { flag: 'wx' }); return { name: full }; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+    }
+  } catch (e) { console.error('MyInstants:', e.message); return { error: 'Dieser Sound ließ sich nicht laden.' }; }
 });
 ipcMain.on('sounds-open', () => shell.openPath(SOUNDS));
 
@@ -261,8 +316,8 @@ ipcMain.handle('usage', (_e, bytes) => {
   if (now.paused && !warned) {
     warned = true;
     if (win.isMinimized()) win.restore();
-    dialog.showMessageBox(win, { type: 'warning', title: 'Zweitbild', message: '999 GB über Cloudflare verbraucht',
-      detail: 'Die Umleitung ist jetzt pausiert, damit dir keine Kosten entstehen. Ab 1.000 GB im Monat verlangt Cloudflare Geld.\n\nIm gleichen WLAN funktioniert Zweitbild weiter. Die Umleitung geht von selbst wieder an, sobald die letzten 31 Tage unter 999 GB liegen.' });
+    dialog.showMessageBox(win, { type: 'warning', title: 'DE$KƎD', message: '999 GB über Cloudflare verbraucht',
+      detail: 'Die Umleitung ist jetzt pausiert, damit dir keine Kosten entstehen. Ab 1.000 GB im Monat verlangt Cloudflare Geld.\n\nIm gleichen WLAN funktioniert DE$KƎD weiter. Die Umleitung geht von selbst wieder an, sobald die letzten 31 Tage unter 999 GB liegen.' });
   }
   return now;
 });
@@ -304,7 +359,7 @@ else {
     });
     win = new BrowserWindow({
       width: 420, height: 760, useContentSize: true, resizable: false, maximizable: false, autoHideMenuBar: true,
-      backgroundColor: '#F3F5FA', title: 'Zweitbild', icon: path.join(__dirname, 'docs', 'icon.ico'),
+      backgroundColor: '#F3F5FA', title: 'DE$KƎD', icon: path.join(__dirname, 'docs', 'icon.ico'),
       webPreferences: { preload: path.join(__dirname, 'preload.js'), backgroundThrottling: false },
     });
     win.setMenu(null);

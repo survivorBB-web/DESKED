@@ -15,6 +15,7 @@ const READY = { // Tastencodes von Windows
   lock: { name: 'PC sperren' },
 };
 const MAX = 60;
+const STORE_APP = /^shell:AppsFolder\\([\w.-]+_[a-z0-9]{13})!([\w.-]+)$/i; // Apps aus dem Microsoft Store haben keinen festen Pfad
 
 // Lässt nur Tasten durch, die vollständig und ungefährlich sind. Adressen: nur http und https.
 function clean(list) {
@@ -22,7 +23,7 @@ function clean(list) {
   const seen = new Set();
   return list.filter((b) => {
     if (!b || typeof b.id !== 'string' || !/^[\w-]{1,40}$/.test(b.id) || seen.has(b.id) || typeof b.name !== 'string') return false;
-    const fits = { ready: () => Object.hasOwn(READY, b.what), open: () => typeof b.what === 'string' && /^[a-z]:\\/i.test(b.what),
+    const fits = { ready: () => Object.hasOwn(READY, b.what), open: () => typeof b.what === 'string' && (/^[a-z]:\\/i.test(b.what) || STORE_APP.test(b.what)),
       web: () => /^https?:$/.test(URL.parse(b.what)?.protocol), keys: () => Array.isArray(b.what) && b.what.length > 0 && b.what.length <= 5 && b.what.every((c) => Number.isInteger(c) && c > 0 && c < 255) };
     if (!Object.hasOwn(fits, b.type) || !fits[b.type]()) return false;
     seen.add(b.id);
@@ -37,4 +38,4 @@ function address(text) {
 }
 const starter = () => Object.keys(READY).map((k) => ({ id: k, name: READY[k].name, type: 'ready', what: k }));
 
-if (typeof module === 'object') module.exports = { READY, clean, address, starter };
+if (typeof module === 'object') module.exports = { READY, STORE_APP, clean, address, starter };

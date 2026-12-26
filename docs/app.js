@@ -31,7 +31,7 @@ function tools(show) {
 const onPc = /Windows/.test(navigator.userAgent);
 const showGuide = () => {
   if (onPc) panel('Dein iPhone oder iPad als Bildschirm für den PC', 'In drei Schritten verbunden. Das machst du nur einmal.', { guide: true });
-  else panel('Mit dem PC verbinden', 'Der Code steht am PC im Fenster von Zweitbild. Du brauchst ihn nur einmal.', { guide: true });
+  else panel('Mit dem PC verbinden', 'Der Code steht am PC im Fenster von DE$KƎD. Du brauchst ihn nur einmal.', { guide: true });
 };
 
 // ---- Verbindung ----
@@ -87,8 +87,8 @@ async function attempt(mine) {
 const device = () => (/iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad|Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1 ? 'iPad' : 'Browser');
 const problems = {
   offline: ['Kein Internet', 'Die Vermittlung ist nicht erreichbar. Prüfe WLAN oder mobile Daten.'],
-  silent: ['Dein PC antwortet nicht', 'Läuft Zweitbild auf dem PC, und ist er mit dem Internet verbunden? Hast du am PC alle Geräte abgemeldet, gib einen neuen Code ein.'],
-  blocked: ['Dieses Netz blockiert die Verbindung', device() === 'iPhone' ? 'Gibt dieses iPhone dem PC das Internet? Dann lass es am Hotspot und verbinde es nicht mit dem WLAN des PCs. Klick am PC in Zweitbild auf „Andere Netze“ und richte die Umleitung ein.' : 'Klick am PC in Zweitbild auf „Andere Netze“ und richte die Umleitung ein. Oder verbinde PC und Gerät mit demselben WLAN.'],
+  silent: ['Dein PC antwortet nicht', 'Läuft DE$KƎD auf dem PC, und ist er mit dem Internet verbunden? Hast du am PC alle Geräte abgemeldet, gib einen neuen Code ein.'],
+  blocked: ['Dieses Netz blockiert die Verbindung', device() === 'iPhone' ? 'Gibt dieses iPhone dem PC das Internet? Dann lass es am Hotspot und verbinde es nicht mit dem WLAN des PCs. Klick am PC in DE$KƎD auf „Andere Netze“ und richte die Umleitung ein.' : 'Klick am PC in DE$KƎD auf „Andere Netze“ und richte die Umleitung ein. Oder verbinde PC und Gerät mit demselben WLAN.'],
   stuck: ['Dieses Netz blockiert die Verbindung', 'Auch die Umleitung kommt hier nicht durch. Wechsle auf diesem Gerät zwischen WLAN und mobilen Daten.'],
 };
 
@@ -200,7 +200,7 @@ video.onclick = () => {
 };
 $('toast').onclick = () => { if (clipFromPc !== null) tapClip(); else $('toast').hidden = true; };
 document.addEventListener('paste', (e) => {
-  if (!root.classList.contains('live') || e.target === $('shared')) return;
+  if (!root.classList.contains('live') || e.target.closest?.('input, textarea')) return; // Textfelder bekommen ihren Text selbst
   e.preventDefault();
   pasted(e.clipboardData.getData('text/plain'));
 });
@@ -268,7 +268,7 @@ $('retry').onclick = () => connect();
 const wrongCode = {
   denied: 'Am PC wurde abgelehnt. Dort steht jetzt ein neuer Code.',
   wrong: 'Der Code stimmt nicht. Vergleiche ihn mit dem Fenster am PC.',
-  silent: 'Kein PC antwortet. Ist Zweitbild am PC offen und der Code dort zu sehen?',
+  silent: 'Kein PC antwortet. Ist DE$KƎD am PC offen und der Code dort zu sehen?',
   offline: 'Kein Internet. Prüfe WLAN oder mobile Daten.',
 };
 let checking = false;

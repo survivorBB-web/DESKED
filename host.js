@@ -30,7 +30,7 @@ function render() {
   $('status').textContent = error || (busy ? 'Bildschirm wird umgeschaltet …'
     : names.length ? `Verbunden: ${names.join(', ')}${all.some((p) => p.relayed) ? ' (über Cloudflare)' : ''}`
     : !online ? 'Keine Verbindung ins Internet.'
-    : waiting.length ? `Wartet auf ${[...new Set(waiting)].join(' oder ')}. Öffne dort Zweitbild, der Code ist nur für neue Geräte.` : 'Bereit. So verbindest du dein iPhone oder iPad:');
+    : waiting.length ? `Wartet auf ${[...new Set(waiting)].join(' oder ')}. Öffne dort DE$KƎD, der Code ist nur für neue Geräte.` : 'Bereit. So verbindest du dein iPhone oder iPad:');
   if (!all.includes(chosen)) chosen = all[0] || null;
   $('who').textContent = chosen ? title(chosen) : '';
   document.querySelectorAll('[data-role]').forEach((b) => {
@@ -44,7 +44,7 @@ function render() {
   document.body.classList.toggle('picture', all.some((p) => p.role === 'mirror' || p.role === 'extend'));
   document.body.classList.toggle('extended', all.some((p) => p.role === 'extend'));
   document.body.classList.toggle('connected', names.length > 0);
-  if (names.length !== shown) { shown = names.length; if (!shown) show(''); }
+  if (names.length !== shown) { shown = names.length; if (!shown && !['sound', 'deck'].includes(document.body.dataset.view)) show(''); } // Sounds und Tasten lassen sich auch ohne Gerät ordnen
   drawMap();
   pc.viewers(showing('mirror').length + showing('extend').length);
   showCode();
@@ -295,16 +295,19 @@ const state = (p) => ({ t: 'state', mode: p.role, busy, error, live: instant, pa
 function changed() { render(); live().forEach((p) => send(p, state(p))); }
 
 // ---- Stream Deck und Soundboard ----
-let deck = [], sounds = []; // sounds: Dateinamen
-const audio = () => { const { on, ready, muted, playing } = board.state; return { t: 'audio', on: on && ready, muted, playing }; };
-const board = openBoard({ read: (id) => pc.sound(id), changed: () => queueMicrotask(() => { tell(audio()); drawSounds(); }) });
+let deck = [], shelf = [], sounds = []; // shelf: Kategorien mit Dateinamen, sounds: alle Dateinamen
+const audio = () => { const { on, ready, muted, playing, again } = board.state; return { t: 'audio', on: on && ready, muted, playing, again }; };
+const TRY = 'mi:'; // Sounds von MyInstants, die noch nicht auf dem Soundboard sind
+const board = openBoard({ read: (id) => (id.startsWith(TRY) ? pc.peek(id.slice(TRY.length)) : pc.sound(id)), changed: () => queueMicrotask(() => { tell(audio()); drawSounds(); }) });
 const soundName = (file) => file.replace(/\.[^.]+$/, '').replace(/_/g, ' ').trim();
+// items: für Geräte, auf denen noch die Seite von 1.6 offen ist
+const shelfNow = () => ({ t: 'sounds', items: sounds.map((id) => ({ id, name: soundName(id) })), groups: shelf.map((g) => ({ ...g, items: g.items.map((id) => ({ id, name: soundName(id) })) })) });
 const icons = new Map(); // Kennung und Pfad -> Bild
 async function equip(p) {
   send(p, state(p)); // zuerst die Aufgabe, dann der Inhalt dazu
-  if (p.role === 'sound') send(p, { t: 'sounds', items: sounds.map((id) => ({ id, name: soundName(id) })) });
+  if (p.role === 'sound') send(p, shelfNow());
   if (p.role === 'deck') {
-    send(p, { t: 'deck', items: deck.map(({ id, name, type, what }) => ({ id, name, type, what: type === 'ready' ? what : '' })) });
+    send(p, { t: 'deck', items: deck.map(({ id, name, type, what }) => ({ id, name, type, what: type === 'ready' ? what : '', keys: type === 'keys' ? what.map(keyName) : undefined })) });
     for (const b of deck.filter((x) => x.type === 'open')) {
       const mark = b.id + b.what;
       if (!icons.has(mark)) icons.set(mark, await pc.icon(b.id));
@@ -320,13 +323,58 @@ async function press(p, id) {
   const text = await pc.press(id);
   if (text) send(p, { t: 'note', text });
 }
-const play = (p, id) => { if (sounds.includes(id)) board.toggle(id).catch((e) => { if (p) send(p, { t: 'note', text: e.message }); else $('sound-note').textContent = e.message; }); };
-async function loadSounds() {
-  const next = await pc.sounds();
-  sounds.filter((id) => !next.includes(id)).forEach(board.forget);
-  sounds = next;
-  showing('sound').forEach(equip);
-  drawSounds();
+const hint = (p, text) => { if (p) send(p, { t: 'note', text }); else $('sound-note').textContent = text; }; // p = null: dieses Fenster
+const play = (p, id) => { if (sounds.includes(id) || offers.has(id.slice(TRY.length)) && id.startsWith(TRY)) board.toggle(id, id.startsWith(TRY)).catch((e) => hint(p, e.message)); };
+// Ein Schritt nach dem anderen, jeder vom Stand auf der Festplatte aus. Sonst überschreiben sich PC und Gerät gegenseitig.
+let shelving = Promise.resolve();
+function loadSounds(op) {
+  return (shelving = shelving.catch(() => {}).then(async () => {
+    shelf = await pc.sounds();
+    if (op) shelf = await pc.sounds(change(shelf, op));
+    const next = shelf.flatMap((g) => g.items);
+    sounds.filter((id) => !next.includes(id)).forEach(board.forget);
+    sounds = next;
+    showing('sound').forEach((p) => send(p, shelfNow()));
+    shelfView.show(shelfNow());
+  }));
+}
+// ---- MyInstants ----
+const offers = new Map(), loading = new Map(), taken = JSON.parse(localStorage.getItem('instants') || '{}'); // Datei dort -> Titel, -> laufendes Laden, -> Dateiname hier. Geladen wird nur, was eine Suche gezeigt hat.
+const has = (file) => Object.hasOwn(taken, file) && sounds.includes(taken[file]);
+async function find(text) {
+  const { html, error } = await pc.find(text);
+  if (error) return { t: 'found', text, items: [], error };
+  const items = [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('.instant')].map((e) => ({
+    file: e.querySelector('[onclick]')?.getAttribute('onclick').match(/'(\/media\/sounds\/[^']+)'/)?.[1], name: e.querySelector('.instant-link')?.textContent.trim().slice(0, 100) }))
+    .filter((r, i, all) => r.file && r.name && all.findIndex((x) => x.file === r.file) === i);
+  for (const r of items) { offers.set(r.file, r.name); r.have = has(r.file); }
+  return { t: 'found', text, items };
+}
+async function take(file, group) {
+  if (!offers.has(file)) return { t: 'taken', file, error: 'Dieser Sound ließ sich nicht laden.' };
+  if (has(file)) return { t: 'taken', file };
+  // Fordern PC und Gerät denselben Sound an, wird er nur einmal geladen.
+  if (!loading.has(file)) loading.set(file, (async () => {
+    const { name, error } = await pc.take(file, offers.get(file));
+    if (error) return { t: 'taken', file, error };
+    taken[file] = name; localStorage.setItem('instants', JSON.stringify(taken));
+    await loadSounds({ do: 'move', ids: [name], group, before: null });
+    return { t: 'taken', file };
+  })().catch((e) => { console.error(e); return { t: 'taken', file, error: 'Dieser Sound ließ sich nicht speichern.' }; }).finally(() => loading.delete(file)));
+  return loading.get(file);
+}
+// Vom Gerät p oder, mit p = null, aus diesem Fenster. true = war fürs Soundboard
+function boardMessage(p, m) {
+  const answer = (reply) => (p ? send(p, reply) : shelfView.show(reply));
+  const failed = (e) => { console.error(e); hint(p, 'Das ließ sich nicht speichern.'); answer(shelfNow()); };
+  if (m.t === 'sound' && typeof m.id === 'string') play(p, m.id);
+  else if (m.t === 'again') board.restart(!!m.on);
+  else if (m.t === 'edit') loadSounds(m).catch(failed);
+  else if (m.t === 'drop' && Array.isArray(m.ids)) pc.dropSounds(m.ids).then((text) => { if (text) hint(p, text); return loadSounds(); }).catch(failed);
+  else if (m.t === 'find' && typeof m.text === 'string') find(m.text).then(answer, failed);
+  else if (m.t === 'take' && typeof m.file === 'string') take(m.file, m.group).then(answer);
+  else return false;
+  return true;
 }
 async function saveDeck(list) {
   deck = await pc.deck(list);
@@ -371,7 +419,7 @@ function onPeerMessage(p, m) {
   if (m.t === 'view') { p.size = m; if (p.role === 'extend') sync(); }
   if (m.t === 'mode') setRole(p, m.mode);
   if (m.t === 'press' && typeof m.id === 'string') press(p, m.id);
-  if (m.t === 'sound' && typeof m.id === 'string') play(p, m.id);
+  boardMessage(p, m);
   if (m.t === 'hush') board.hush();
   if (m.t === 'mute') board.mute(!!m.on);
   if (m.t === 'live') setLive(!!m.on);
@@ -501,7 +549,7 @@ $('fresh').onclick = () => { if (!confirm('Alle Geräte abmelden? Jedes Gerät b
   freshKey(); };
 
 // ---- Geteilte Zwischenablage ----
-// Der Verlauf lebt nur, solange Zweitbild läuft. Er steht in keiner Datei, weil auch Passwörter darin landen können.
+// Der Verlauf lebt nur, solange DE$KƎD läuft. Er steht in keiner Datei, weil auch Passwörter darin landen können.
 const items = [];
 let instant = localStorage.getItem('live') === 'an', typed = false, typing;
 const post = (item, extra) => JSON.stringify({ t: 'clip', ...item, ...extra });
@@ -557,12 +605,20 @@ function show(view) {
   document.body.dataset.view = view;
   if (view === 'clip') { drawClips(); $('shared').focus(); }
   if (view === 'deck') drawDeck();
-  if (view === 'sound') { drawSounds(); drawDevices(); }
+  if (view === 'sound') { shelfView.go('play'); drawSounds(); drawDevices(); }
 }
 document.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => show(b.dataset.open); });
 
 // ---- Ansicht Soundboard ----
+const shelfView = openShelf({ root: $('shelf'), send: (m) => { $('sound-note').textContent = ''; boardMessage(null, m); } });
+function showPart(part) {
+  $('sound').dataset.part = part;
+  document.querySelectorAll('[data-show]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.show === part));
+}
+document.querySelectorAll('[data-show]').forEach((b) => { b.onclick = () => showPart(b.dataset.show); });
+showPart('shelf');
 function drawSounds() {
+  shelfView.show(audio());
   if (document.body.dataset.view !== 'sound') return;
   const s = board.state;
   $('mix').setAttribute('aria-checked', s.on);
@@ -570,16 +626,7 @@ function drawSounds() {
   $('calm').setAttribute('aria-checked', s.calm);
   $('muted').setAttribute('aria-checked', s.muted);
   $('vol-ears').value = s.ears; $('vol-cable').value = s.cable;
-  $('sound-note').textContent = s.note || (sounds.length ? '' : 'Noch keine Sounds. Öffne den Ordner und leg Dateien hinein, zum Beispiel MP3 oder WAV.');
-  const rows = [...$('sound-list').children];
-  if (rows.length !== sounds.length || rows.some((li, i) => li.firstChild.dataset.id !== sounds[i])) $('sound-list').replaceChildren(...sounds.map((id) => {
-    const li = document.createElement('li'), b = document.createElement('button');
-    b.dataset.id = id; b.textContent = soundName(id); b.title = 'Abspielen. Noch einmal klicken stoppt.';
-    b.onclick = () => play(null, id);
-    li.append(b);
-    return li;
-  }));
-  for (const li of $('sound-list').children) li.firstChild.setAttribute('aria-pressed', s.playing.includes(li.firstChild.dataset.id));
+  $('mix-note').textContent = s.note;
 }
 async function drawDevices() {
   const o = await board.options(), fill = (el, list, now) => {
@@ -598,7 +645,7 @@ $('vol-cable').oninput = () => board.volume('cable', $('vol-cable').value);
 $('sound-folder').onclick = () => pc.openSounds();
 $('sound-stop').onclick = () => board.hush();
 navigator.mediaDevices.addEventListener('devicechange', () => document.body.dataset.view === 'sound' && drawDevices());
-pc.onSounds(loadSounds);
+pc.onSounds(() => loadSounds().catch(console.error));
 
 // ---- Ansicht Stream Deck ----
 const icon = (path) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
@@ -609,20 +656,22 @@ const about = (b) => ({ ready: () => 'Fertige Taste', open: () => b.what.split('
 let shortcut = [];
 function drawDeck() {
   if (document.body.dataset.view !== 'deck') return;
-  $('deck-list').replaceChildren(...deck.map((b, i) => {
+  const isApp = (b) => b.type === 'open' || b.type === 'web', row = (b, i, part) => {
     const li = document.createElement('li'), name = document.createElement('input'), what = document.createElement('small'), up = document.createElement('button'), off = document.createElement('button');
     name.value = b.name; name.maxLength = 40; name.setAttribute('aria-label', 'Name der Taste'); name.spellcheck = false;
     name.onchange = () => saveDeck(deck.map((x) => (x === b ? { ...b, name: name.value } : x)));
     what.textContent = about(b);
     up.innerHTML = icon('M6 15l6-6 6 6'); up.title = 'Nach vorn: eine Stelle früher anzeigen.'; up.setAttribute('aria-label', `${b.name} nach vorn`); up.disabled = !i;
-    up.onclick = () => saveDeck(deck.toSpliced(i, 1).toSpliced(i - 1, 0, b));
+    up.onclick = () => saveDeck(deck.toSpliced(deck.indexOf(b), 1).toSpliced(deck.indexOf(part[i - 1]), 0, b));
     off.innerHTML = icon('M6 6l12 12M18 6L6 18'); off.title = 'Entfernen: nimmt die Taste vom Stream Deck.'; off.setAttribute('aria-label', `${b.name} entfernen`);
     off.onclick = () => saveDeck(deck.filter((x) => x !== b));
     const text = document.createElement('div');
     text.append(name, what);
-    li.append(text, up, off);
+    li.dataset.id = b.id; li.append(text, up, off);
     return li;
-  }));
+  };
+  const parts = [['Shortkey', deck.filter((b) => !isApp(b))], ['Apps', deck.filter(isApp)]]; // ergibt sich aus der Art der Taste, wie auf dem Gerät
+  $('deck-list').replaceChildren(...parts.filter(([, part]) => part.length).flatMap(([title, part]) => [Object.assign(document.createElement('h3'), { textContent: title }), ...part.map(row)]));
   const free = Object.keys(READY).filter((k) => !deck.some((b) => b.what === k));
   $('add-ready').replaceChildren(new Option('Fertige Taste', ''), ...free.map((k) => new Option(READY[k].name, k)));
   $('add-ready').disabled = !free.length;
@@ -630,8 +679,9 @@ function drawDeck() {
 const addButton = async (b) => {
   if (deck.length >= MAX) return void ($('deck-note').textContent = `Mehr als ${MAX} Tasten gehen nicht.`);
   $('deck-note').textContent = ''; ask('');
-  await saveDeck([...deck, { id: newKey(), ...b }]);
-  $('deck-list').lastElementChild?.scrollIntoView({ block: 'nearest' });
+  const id = newKey();
+  await saveDeck([...deck, { id, ...b }]);
+  $('deck-list').querySelector(`[data-id="${id}"]`)?.scrollIntoView({ block: 'nearest' });
 };
 // Feld für Adresse oder Tastenkürzel
 function ask(kind) {

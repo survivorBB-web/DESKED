@@ -5,7 +5,9 @@ const { level, PEAK, VOICE_LIKE } = require('../sound.js');
 assert.equal(clean(starter()).length, Object.keys(READY).length);
 const ok = { id: 'a', name: 'Spiel', type: 'open', what: 'C:\\Spiele\\x.exe' };
 assert.deepEqual(clean([ok]), [ok]);
-for (const bad of [null, { ...ok, id: '../x' }, { ...ok, what: '\\\\server\\x.exe' }, { ...ok, type: 'constructor' }, { ...ok, type: 'web', what: 'file:///c:/x' }, { ...ok, type: 'web', what: 'javascript:1' },
+const store = { ...ok, what: 'shell:AppsFolder\\Claude_pzs8sxrjxfjjc!Claude' };
+assert.deepEqual(clean([store]), [store]);
+for (const bad of [null, { ...ok, what: "shell:AppsFolder\\a_pzs8sxrjxfjjc!b' ; x" }, { ...ok, what: 'shell:startup' }, { ...ok, id: '../x' }, { ...ok, what: '\\\\server\\x.exe' }, { ...ok, type: 'constructor' }, { ...ok, type: 'web', what: 'file:///c:/x' }, { ...ok, type: 'web', what: 'javascript:1' },
   { ...ok, type: 'keys', what: [] }, { ...ok, type: 'keys', what: ['1 2'] }, { ...ok, type: 'ready', what: 'toString' }]) assert.deepEqual(clean([bad]), [], JSON.stringify(bad));
 assert.equal(clean([ok, ok]).length, 1);
 assert.equal(address('spotify.com'), 'https://spotify.com/');

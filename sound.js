@@ -20,7 +20,7 @@ function openBoard({ read, changed }) {
   const store = (k, v) => (v === undefined ? localStorage.getItem('ton-' + k) : localStorage.setItem('ton-' + k, v));
   const playing = new Map(), cache = new Map(); // id -> Quellen, id -> { buffer, gain }
   const out = { ears: null, cable: null }; // { ctx, bus }
-  let on = store('an') === '1', muted = false, voice = null, stream = null, note = '', idle, job = Promise.resolve(), using = '';
+  let on = store('an') === '1', again = store('neu') === '1', muted = false, voice = null, stream = null, note = '', idle, job = Promise.resolve(), using = '';
   const share = (which) => (Number(store(which) ?? 70) / 100) ** 2;
 
   const devices = async (kind) => (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === kind);
@@ -118,14 +118,15 @@ function openBoard({ read, changed }) {
     for (const { ctx, src, gain } of run.parts) { gain.gain.setTargetAtTime(0, ctx.currentTime, .008); src.onended = null; src.stop(ctx.currentTime + .05); } // kurz ausblenden, sonst knackt es
     finish(id, run);
   }
-  async function toggle(id) {
-    if (playing.has(id)) return stop(id);
+  // test: nur auf dem Kopfhörer, zum Anhören vor dem Hinzufügen
+  async function toggle(id, test) {
+    if (playing.has(id)) { stop(id); if (test || !again) return; }
     if (playing.size >= 12) return;
     const run = { parts: [] };
     playing.set(id, run);
     try {
       const item = await load(id), to = [await bus('ears')];
-      if (on && await cable()) to.push(await bus('cable'));
+      if (on && !test && await cable()) to.push(await bus('cable'));
       if (playing.get(id) !== run) return; // inzwischen wieder gestoppt
       clearTimeout(idle);
       balance(playing.size === 1);
@@ -148,12 +149,13 @@ function openBoard({ read, changed }) {
     hush() { [...playing.keys()].forEach(stop); },
     mute(m = !muted) { muted = m; if (stream) stream.getAudioTracks()[0].enabled = !m; changed(); },
     mix(yes) { on = yes; store('an', yes ? '1' : '0'); return refresh(); },
+    restart(yes) { again = yes; store('neu', yes ? '1' : '0'); changed(); },
     forget(id) { stop(id); cache.delete(id); },
     volume(which, v) { store(which, v); balance(); },
     choose(kind, label) { store(kind, label); return refresh(); },
     calm(yes) { store('sauber', yes ? '1' : '0'); return refresh(); },
     async options() { return { mics: real(await devices('audioinput')).map((d) => d.label), ears: real(await devices('audiooutput')).map((d) => d.label), mic: (await pick('audioinput'))?.label, ear: (await pick('audiooutput'))?.label }; },
-    get state() { return { on, ready: !!voice, muted, note, playing: [...playing.keys()], calm: store('sauber') === '1', ears: Number(store('ears') ?? 70), cable: Number(store('cable') ?? 70), mic: stream?.getAudioTracks()[0].label || '' }; },
+    get state() { return { on, again, ready: !!voice, muted, note, playing: [...playing.keys()], calm: store('sauber') === '1', ears: Number(store('ears') ?? 70), cable: Number(store('cable') ?? 70), mic: stream?.getAudioTracks()[0].label || '' }; },
   };
 }
 if (typeof module === 'object') module.exports = { level, PEAK, VOICE_LIKE };

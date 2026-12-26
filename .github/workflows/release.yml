@@ -18,4 +18,5 @@ jobs:
           if ((Get-FileHash electron.zip).Hash -ne '08b60e4af9f39809b8e99f14036a5d150871f5e8e25e02c957c2a0f54eccd10d') { throw 'Prüfsumme von Electron stimmt nicht' }
           Expand-Archive electron.zip electron
           ./build.ps1
-          gh release create $env:GITHUB_REF_NAME build/Zweitbild-PC.zip --title "Zweitbild $env:GITHUB_REF_NAME" --notes "ZIP-Datei laden, entpacken, Zweitbild starten. Anleitung: https://survivorbb-web.github.io/Zweitbild/"
+          Copy-Item build/DESKED-PC.zip build/Zweitbild-PC.zip # alte Links gehen weiter
+          gh release create $env:GITHUB_REF_NAME build/DESKED-PC.zip build/Zweitbild-PC.zip --title "DE`$KƎD $env:GITHUB_REF_NAME" --notes "ZIP-Datei laden, entpacken, DESKED starten. Anleitung: https://survivorbb-web.github.io/Zweitbild/"

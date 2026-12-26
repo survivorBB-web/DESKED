@@ -2,8 +2,9 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; media-src blob: mediastream:; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884">
-<title>Zweitbild</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src blob: mediastream:; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884">
+<title>DE$KƎD</title>
+<link rel="stylesheet" href="docs/shelf.css">
 <style>
   :root { --main: #354F8C; --light: #8C99B8; --dark: #141E36; --accent: #BBCF9E; --paper: #F3F5FA; --muted: #55607C; }
   * { box-sizing: border-box; margin: 0; }
@@ -78,14 +79,19 @@
   .hint { margin-top: 2px; font-size: 13px; }
   .view .note { min-height: 20px; margin-top: 6px; font-size: 13px; color: #96322C; }
   .scroll { flex: 1; min-height: 0; margin: 6px -8px 10px; padding: 0 8px; list-style: none; overflow-y: auto; scrollbar-color: var(--light) transparent; }
-  #sound-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; }
-  #sound-list button { width: 100%; height: 40px; padding: 0 10px; border-radius: 7px; background: #DFE4F0; font-size: 13px; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #sound-list button:hover { background: #D3DAEA; }
-  #sound-list button[aria-pressed=true] { background: var(--accent); }
+  #shelf { --tile: #DFE4F0; --tile-hover: #D3DAEA; --on: var(--accent); --on-ink: var(--dark); --ring: var(--main); --line: #C9D1E3; --edge: var(--light); --field: #fff; --soft: var(--muted); --link: var(--main); --act: var(--main); --act-ink: #fff; --bad: #96322C; --float: var(--paper);
+    --size: 13px; --control: 36px; --tile-min: 150px; --tile-high: 40px; --gap: 6px; flex: 1; min-height: 0; margin-top: 12px; }
+  #shelf :is(.shelf-list, .shelf-hits) { flex: 1; min-height: 0; margin: 0 -8px; padding: 0 8px 8px; overflow-y: auto; scrollbar-color: var(--light) transparent; }
+  #sound h2 { margin-top: 10px; }
+  #sound-note { color: var(--muted); }
+  #mix-note:empty, #sound-note:empty { display: none; }
+  #sound:not([data-part=mic]) #mike, #sound:not([data-part=shelf]) #shelf { display: none; }
   .adders { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
   .adders select { height: auto; border: 1.5px solid var(--light); border-radius: 9px; background: none; color: var(--main); font-weight: 600; text-align: center; }
   #new { display: flex; gap: 6px; margin-top: 8px; }
   #new .primary { margin: 0; padding: 0 14px; }
+  #deck-list h3 { margin-top: 16px; padding-bottom: 5px; border-bottom: 1px solid var(--light); font-size: 15px; font-weight: 650; }
+  #deck-list h3:first-child { margin-top: 4px; }
   #deck-list li { display: flex; align-items: center; gap: 2px; padding: 6px 0; border-bottom: 1px solid #D9DFEC; }
   #deck-list div { flex: 1; min-width: 0; }
   #deck-list input { display: block; width: 100%; padding: 1px 6px; margin-left: -6px; font: inherit; font-weight: 600; color: inherit; background: none; border: 0; border-radius: 5px; user-select: text; }
@@ -126,14 +132,14 @@
 </style>
 </head>
 <body data-view="">
-  <h1>Zweitbild</h1>
+  <h1>DE$KƎD</h1>
   <p id="status" role="status">Startet …</p>
 
   <section id="guide" aria-label="Verbinden">
     <ol>
-      <li>Öffne Zweitbild auf dem iPhone oder iPad.
+      <li>Öffne DE$KƎD auf dem iPhone oder iPad.
         <div class="first">
-          <canvas id="qr" width="41" height="41" role="img" aria-label="QR-Code: öffnet die Seite von Zweitbild"></canvas>
+          <canvas id="qr" width="41" height="41" role="img" aria-label="QR-Code: öffnet die Seite von DE$KƎD"></canvas>
           <p class="muted">Beim ersten Mal die Kamera hierauf halten. Dann in Safari „Teilen“, „Zum Home-Bildschirm“ und das neue Symbol öffnen.</p>
         </div>
       </li>
@@ -196,10 +202,17 @@
       <button class="primary">Hinzufügen</button>
     </form>
     <p id="deck-note" class="note" role="status"></p>
-    <ul id="deck-list" class="scroll" aria-label="Tasten"></ul>
+    <div id="deck-list" class="scroll" role="group" aria-label="Tasten"></div>
   </section>
   <section id="sound" class="view" aria-label="Soundboard einrichten">
     <h2>Soundboard und Mikrofon</h2>
+    <div class="modes slim" role="group" aria-label="Bereich">
+      <button data-show="shelf" title="Sounds: abspielen, ordnen, löschen und neue holen.">Sounds</button>
+      <button data-show="mic" title="Mikrofon: virtuelles Mikrofon, Geräte und Lautstärke.">Mikrofon</button>
+    </div>
+    <p id="mix-note" class="note" role="status"></p>
+    <div id="shelf"></div>
+    <div id="mike">
     <button id="mix" class="toggle" role="switch" aria-checked="false" title="Virtuelles Mikrofon: schickt deine Stimme und die Sounds zusammen an andere."><span>Virtuelles Mikrofon</span><small></small><i class="switch"></i></button>
     <p class="muted hint">Wähle in Discord oder im Spiel als Mikrofon „CABLE Output“. Schalte dort Rauschunterdrückung und Echounterdrückung aus, sonst filtern sie die Sounds weg.</p>
     <label class="field">Dein Mikrofon <select id="mic"></select></label>
@@ -208,8 +221,8 @@
     <label class="field">Sounds bei anderen <input id="vol-cable" type="range" min="0" max="100"></label>
     <button id="muted" class="toggle solo" role="switch" aria-checked="false" title="Mikro stumm: Andere hören nur noch die Sounds."><span>Mikro stumm</span><i class="switch"></i></button>
     <button id="calm" class="toggle solo" role="switch" aria-checked="false" title="Rauschen dämpfen: filtert Lüfter und Tastatur aus deiner Stimme, die Sounds bleiben unberührt."><span>Rauschen im Mikro dämpfen</span><i class="switch"></i></button>
+    </div>
     <p id="sound-note" class="note" role="status"></p>
-    <ul id="sound-list" class="scroll" aria-label="Sounds"></ul>
   </section>
   <section id="relay" aria-label="Verbinden aus anderen Netzen">
     <h2>Verbinden aus anderen Netzen</h2>
@@ -228,15 +241,15 @@
       </form>
     </div>
     <div id="relay-ready">
-      <p style="margin-top:18px"><b>Die Umleitung ist eingerichtet.</b> Zweitbild nutzt sie nur, wenn der direkte Weg nicht geht.</p>
+      <p style="margin-top:18px"><b>Die Umleitung ist eingerichtet.</b> DE$KƎD nutzt sie nur, wenn der direkte Weg nicht geht.</p>
       <p id="usage" style="margin-top:12px"></p>
-      <p class="muted" style="margin-top:4px">Bei 999 GB warnt Zweitbild und pausiert die Umleitung, damit nichts kostet. Gezählt wird nur dieser PC.</p>
+      <p class="muted" style="margin-top:4px">Bei 999 GB warnt DE$KƎD und pausiert die Umleitung, damit nichts kostet. Gezählt wird nur dieser PC.</p>
       <div class="links" style="margin-left:0"><button id="relay-off">Umleitung entfernen</button></div>
     </div>
   </section>
   <div id="add" class="links" style="margin-left:0">
     <button id="back" data-open="">Zurück</button>
-    <button id="sound-folder" class="when-sound" title="Sounds hinzufügen: öffnet den Ordner, leg dort deine Dateien hinein.">Sounds hinzufügen</button>
+    <button id="sound-folder" class="when-sound" title="Eigene Dateien: öffnet den Ordner der Sounds. Leg dort MP3 oder WAV hinein.">Eigene Dateien</button>
     <button id="sound-stop" class="when-sound" title="Stopp: beendet alle Sounds.">Alle stoppen</button>
     <button id="clip-clear" title="Verlauf leeren: löscht die Texte auf PC und Gerät.">Verlauf leeren</button>
     <button id="more" class="when-live">Weiteres Gerät</button>
@@ -245,6 +258,7 @@
   <script src="docs/link.js"></script>
   <script src="docs/pair.js"></script>
   <script src="docs/clips.js"></script>
+  <script src="docs/shelf.js"></script>
   <script src="qr.js"></script>
   <script src="arrange.js"></script>
   <script src="deck.js"></script>

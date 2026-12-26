@@ -1,4 +1,4 @@
-// Misst, was andere über das virtuelle Mikrofon hören. Braucht VB-CABLE. Zweitbild vorher mit --remote-debugging-port=9333 starten, dann:
+// Misst, was andere über das virtuelle Mikrofon hören. Braucht VB-CABLE. DE$KƎD vorher mit --remote-debugging-port=9333 starten, dann:
 // electron\electron.exe test\ton.js <Datenordner>
 // Statt deiner Stimme spricht ein Prüfton (1000 Hz), der Sound ist ein zweiter (3000 Hz, voll ausgesteuert). Aus dem Lautsprecher kommt nichts.
 require('./still.js');
@@ -52,6 +52,8 @@ app.whenReady().then(async () => {
   await now('an'); await host("play(null, 'zz pruefton.wav'); 0"); await sleep(3000); await now('aus');
   await sleep(2500);
   await host('board.mute(true)'); await now('stumm'); await host("play(null, 'zz pruefton.wav'); 0"); await sleep(3000); await now('ende');
+  await host("board.hush(); 0"); await sleep(500); await now('probe'); await host("board.toggle('zz pruefton.wav', true); 0"); await sleep(2000); await now('probeEnde'); // Anhören bei MyInstants
+  const heard = await host('board.state.playing.length');
   await host('board.mute(false); board.hush()');
   const r = await js(`(() => {
     const all = new Float32Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
@@ -65,7 +67,7 @@ app.whenReady().then(async () => {
     return { out, gaps, rate };
   })()`);
   const block = (from, to) => r.out.slice(Math.ceil(from / r.rate * 100), Math.floor(to / r.rate * 100)), mid = (list, i) => list.map((x) => x[i]).sort((a, b) => a - b)[list.length >> 1];
-  const voice = block(0, at.an), both = block(at.an + r.rate, at.aus - r.rate * .3), only = block(at.stumm + r.rate, at.ende - r.rate * .3);
+  const voice = block(0, at.an), both = block(at.an + r.rate, at.aus - r.rate * .3), only = block(at.stumm + r.rate, at.ende - r.rate * .3), tried = block(at.probe + r.rate, at.probeEnde - r.rate * .3);
   const v0 = mid(voice, 0), dB = (x) => Math.round(20 * Math.log10(x) * 10) / 10;
   const hurt = (list) => list.filter((x) => x[2] > v0 * .03).length;
   check('Stimme kommt bei den anderen an', v0 > .2, `${label}, ${r.rate} Hz, Pegel ${v0.toFixed(3)} von 0,4`);
@@ -74,6 +76,7 @@ app.whenReady().then(async () => {
   check('  Stimme bleibt gleich laut', Math.abs(dB(mid(both, 0) / v0)) < .3, `${dB(mid(both, 0) / v0)} dB`);
   check('  nichts verzerrt', hurt(both) === 0 && Math.max(...both.map((x) => x[3])) < .99, `gestört ${hurt(both)} von ${both.length}, Spitze ${Math.max(...both.map((x) => x[3])).toFixed(2)}`);
   check('Mikro stumm: Stimme weg, Sound bleibt', mid(only, 0) < .001 && mid(only, 1) > .08, `Stimme ${mid(only, 0).toFixed(4)}, Sound ${mid(only, 1).toFixed(3)}`);
+  check('Anhören bei MyInstants: der Sound läuft, andere hören ihn nicht', heard === 1 && mid(tried, 1) < .001, `läuft ${heard}, Sound ${mid(tried, 1).toFixed(4)}`);
   await host("navigator.mediaDevices.getUserMedia = echt; pruefCtx.close(); board.volume('ears', tonVorher.ears); board.volume('cable', tonVorher.cable); board.mix(false).then(() => tonVorher.on && board.mix(true))");
   fs.rmSync(file);
   console.log(bad ? `${bad} FEHLER` : 'ALLES OK');

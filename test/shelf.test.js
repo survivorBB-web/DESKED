@@ -1,0 +1,27 @@
+// node test/shelf.test.js
+const assert = require('node:assert');
+const { tidy, change, fileName, MAX_GROUPS } = require('../docs/shelf.js');
+const see = (g) => g.map((x) => `${x.id}:${x.items.join('')}`).join(' ');
+const start = tidy([{ id: '', items: ['c', 'a'] }, { id: 'm', name: ' Memes ', items: ['b', 'weg', 'b'] }, { id: 'n', name: 'Musik', items: ['b'] }, { id: 'm', name: 'doppelt', items: ['d'] }], ['a', 'b', 'c', 'd']);
+assert.equal(see(start), 'm:b n: :cad', 'fehlende Dateien und Doppeltes fallen heraus, neue Dateien stehen am Ende');
+assert.equal(start[0].name, 'Memes');
+for (const bad of [null, 'x', {}, [null, 5, { id: 5 }, { id: '../x', items: ['a'] }, { id: '', items: 'a' }]]) assert.equal(see(tidy(bad, ['a'])), ':a', JSON.stringify(bad));
+const move = (op) => see(change(start, { do: 'move', ...op }));
+assert.equal(move({ ids: ['d'], group: '', before: 'c' }), 'm:b n: :dca');
+assert.equal(move({ ids: ['a'], group: 'm', before: 'b' }), 'm:ab n: :cd');
+assert.equal(move({ ids: ['c', 'd'], group: 'n', before: null }), 'm:b n:cd :a', 'mehrere auf einmal');
+assert.equal(move({ ids: ['a'], group: '', before: 'a' }), 'm:b n: :cda');
+for (const bad of [{ ids: ['zz'], group: 'm' }, { ids: 'a', group: 'm' }, { ids: ['a'], group: 'gibtsnicht' }, { group: 'm' }]) assert.equal(move(bad), see(start), JSON.stringify(bad));
+assert.equal(see(change(start, { do: 'off', group: 'm' })), 'n: :cadb', 'Sounds einer entfernten Kategorie bleiben');
+assert.equal(see(change(start, { do: 'off', group: '' })), see(start));
+assert.equal(see(change(start, { do: 'up', group: 'n' })), 'n: m:b :cad');
+assert.equal(see(change(start, { do: 'up', group: 'm' })), see(start));
+assert.equal(change(start, { do: 'name', group: 'n', name: '  Lieder ' })[1].name, 'Lieder');
+assert.equal(change(start, { do: 'name', group: 'n', name: '  ' })[1].name, 'Musik');
+assert.equal(see(change(start, { do: 'new', group: 'x', name: 'Neu' })), 'm:b n: x: :cad');
+for (const group of ['m', '../x', '', undefined, 5]) assert.equal(change(start, { do: 'new', group, name: 'Neu' }).length, 3, String(group));
+let many = start; for (let i = 0; i < 99; i++) many = change(many, { do: 'new', group: 'g' + i, name: 'x' });
+assert.equal(many.length, MAX_GROUPS + 1);
+assert.equal(see(start), 'm:b n: :cad', 'das Original bleibt unberührt');
+for (const [title, name] of [['VINE BOOM', 'VINE BOOM'], ['a/b\\c:d*?"<>|', 'a b c d'], ['..', 'Sound'], ['CON', 'Sound CON'], ['nul.x', 'Sound nul.x'], ['Ende. ', 'Ende'], ['', 'Sound'], ['😂'.repeat(80), '😂'.repeat(60)]]) assert.equal(fileName(title), name);
+console.log('OK shelf');

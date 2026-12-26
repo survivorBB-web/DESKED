@@ -1,4 +1,4 @@
-// Mehrere Geräte zugleich mit eigener Aufgabe, Stream Deck, Soundboard. Zweitbild vorher mit --remote-debugging-port=9333 starten, dann:
+// Mehrere Geräte zugleich mit eigener Aufgabe, Stream Deck, Soundboard. DE$KƎD vorher mit --remote-debugging-port=9333 starten, dann:
 // electron\electron.exe test\geraete.js <Datenordner> [erweitern]   Mit „erweitern“ schaltet der Test den zweiten Bildschirm ein.
 require('./still.js');
 const { app, BrowserWindow, session } = require('electron');
@@ -54,6 +54,8 @@ app.whenReady().then(async () => {
   check('PC: iPhone anklicken und „Stream Deck“ wählen', await until(async () => await roles() === 'iPad:mirror iPhone:deck' && await phone.js("document.querySelectorAll('#grid button').length > 12")), await host("$('who').textContent"));
   check('  iPhone bekommt kein Bild mehr, iPad schon', await until(async () => await phone.fps() === 0, 6000) && await pad.fps() > 10);
   check('  iPhone zeigt Tasten statt Bild', await phone.js("getComputedStyle($('screen')).visibility === 'hidden' && getComputedStyle($('pads')).display === 'flex'"));
+  check('  zwei Bereiche: Shortkey und Apps', await phone.js("[...document.querySelectorAll('#grid section')].map((s) => s.getAttribute('aria-label') + ' ' + [...s.querySelectorAll('button')].some((b) => b.dataset.id === 'play') + ' ' + [...s.querySelectorAll('button')].some((b) => b.dataset.id === 'claude')).join()") === 'Shortkey true false,Apps false true');
+  check('  jede Taste hat ein Symbol, kein Name ist abgeschnitten', await phone.js("[...document.querySelectorAll('#grid button')].every((b) => b.querySelector('svg, img, kbd') && b.scrollHeight <= b.clientHeight && [...b.querySelectorAll('span')].every((s) => s.scrollHeight <= s.clientHeight + 1))"));
   await sleep(1200); await phone.shot('iphone-deck'); await shotHost('pc-deck-rolle');
 
   await host("window.gedrueckt = []; window.pressAlt = press; press = async (p, id) => { const b = deck.find((x) => x.id === id); if (['mic', 'hush'].includes(b?.what)) return pressAlt(p, id); gedrueckt.push(id); }; 0");
@@ -68,25 +70,28 @@ app.whenReady().then(async () => {
   check('Unbekanntes vom Gerät bewirkt nichts', await host("board.state.playing.length === 0") && await roles() === 'iPad:mirror iPhone:deck');
 
   // Soundboard, am PC-Lautsprecher stumm gestellt
-  await host("window.lautVorher = board.state.ears; board.volume('ears', 0); 0");
+  await host("window.lautVorher = board.state.ears; board.volume('ears', 0); board.restart(false); 0");
   await pad.js("document.querySelector('[data-mode=sound]').click()");
   const count = await host('sounds.length');
-  check('Am iPad selbst „Soundboard“ gewählt, Sounds sind da', count >= 2 && await until(async () => await pad.js("document.querySelectorAll('#grid button').length") === count), count);
+  check('Am iPad selbst „Soundboard“ gewählt, Sounds sind da', count >= 2 && await until(async () => await pad.js("document.querySelectorAll('#shelf .snd').length") === count), count);
   check('  beide Aufnahmen sind aus', await until(() => host("!streams.mirror && !streams.extend")));
-  await pad.js("document.querySelectorAll('#grid button')[0].click(); document.querySelectorAll('#grid button')[1].click(); 0");
-  check('Zwei Sounds laufen gleichzeitig und leuchten', await until(() => pad.js("document.querySelectorAll('#grid .on').length === 2")), await host('JSON.stringify(board.state)'));
+  await pad.js("document.querySelectorAll('#shelf .snd')[0].click(); document.querySelectorAll('#shelf .snd')[1].click(); 0");
+  check('Zwei Sounds laufen gleichzeitig und leuchten', await until(() => pad.js("document.querySelectorAll('#shelf .snd[aria-pressed=true]').length === 2")), await host('JSON.stringify(board.state)'));
   await pad.shot('ipad-sound');
-  await pad.js("document.querySelectorAll('#grid button')[0].click()");
-  check('  nochmal antippen stoppt genau diesen', await until(() => pad.js("document.querySelectorAll('#grid .on').length === 1 && document.querySelectorAll('#grid button')[1].classList.contains('on')")));
+  await pad.js("document.querySelectorAll('#shelf .snd')[0].click()");
+  check('  nochmal antippen stoppt genau diesen', await until(() => pad.js("document.querySelectorAll('#shelf .snd[aria-pressed=true]').length === 1 && document.querySelectorAll('#shelf .snd')[1].getAttribute('aria-pressed') === 'true'")));
   await pad.js("$('hush').click()");
   check('„Alle stoppen“', await until(() => host('board.state.playing.length === 0')));
   await host("board.volume('ears', lautVorher); press = pressAlt; 0");
+  await host("show('deck'); addButton({ name: 'F9', type: 'keys', what: [120] })");
+  check('Neue Taste am PC: die Liste rollt zu ihr', await host("(() => { const l = $('deck-list').getBoundingClientRect(), r = $('deck-list').querySelector(`[data-id=\"${deck.at(-1).id}\"]`).getBoundingClientRect(); return r.top >= l.top - 1 && r.bottom <= l.bottom + 1; })()"));
+  await host('saveDeck(deck.slice(0, -1))');
   for (const v of ['sound', 'deck']) { await host(`show('${v}')`); await sleep(400); await shotHost('pc-' + v); }
   check('Ansichten am PC laufen nicht über', await host("document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth"));
   await host("show('')");
   check('PC merkt sich die Aufgabe je Gerät', await phone.open() && await until(async () => await roles() === 'iPad:sound iPhone:deck'), await roles());
 
-  if (extend) {
+  if (extend === 'erweitern') { // sonst schaltet schon eine beliebige Option den zweiten Bildschirm ein
     await host("localStorage.setItem('quality', quality = 'sharp'); 0");
     await pad.js("document.querySelector('[data-mode=extend]').click()");
     check('iPad erweitert, iPhone bleibt Stream Deck', await until(async () => await pad.js('video.videoWidth') === 1184 && await roles() === 'iPad:extend iPhone:deck' && !await host('busy'), 30000), await pad.js("video.videoWidth + ' × ' + video.videoHeight"));

@@ -1,4 +1,4 @@
-// Prüft den Umweg über einen Umleitungsserver. Zweitbild vorher mit --remote-debugging-port=9333 starten,
+// Prüft den Umweg über einen Umleitungsserver. DE$KƎD vorher mit --remote-debugging-port=9333 starten,
 // dann: electron\electron.exe test\umleitung.js
 require('./still.js');
 const { app, BrowserWindow } = require('electron');
