@@ -1,11 +1,11 @@
 // Prüft den Umweg über einen Umleitungsserver. DESKED vorher mit --remote-debugging-port=9333 starten,
-// dann: electron\electron.exe test\umleitung.js
+// dann: electron\electron.exe test\umleitung.js <Datenordner>   Pflicht, sonst verbindet er sich mit dem Programm, das gerade benutzt wird.
 require('./still.js');
 const { app, BrowserWindow } = require('electron');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 const turn = require('./turn.js');
 const ROOT = path.join(__dirname, '..');
-app.setPath('userData', path.join(ROOT, 'data', 'test-umleitung'));
+app.setPath('userData', path.join(process.argv[2], 'test-umleitung'));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const only = (on) => `(() => { const Real = window.Real ??= RTCPeerConnection; RTCPeerConnection = ${on} ? function (c) { return window.last = new Real({ ...c, iceTransportPolicy: 'relay' }); } : function (c) { return window.last = new Real(c); }; })()`;
 let bad = 0;
@@ -19,7 +19,7 @@ app.whenReady().then(async () => {
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((r) => { ws.onopen = r; });
   const host = (expression) => new Promise((r) => { ws.onmessage = (e) => r(JSON.parse(e.data).result); ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression, awaitPromise: true, returnByValue: true } })); });
-  const key = fs.readFileSync(path.join(ROOT, 'data', 'schluessel.txt'), 'utf8');
+  const key = fs.readFileSync(path.join(process.argv[2], 'schluessel.txt'), 'utf8');
   const win = new BrowserWindow({ width: 900, height: 600, webPreferences: { backgroundThrottling: false } });
   const js = (c) => win.webContents.executeJavaScript(c, true);
 

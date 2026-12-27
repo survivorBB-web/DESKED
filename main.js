@@ -131,12 +131,22 @@ ipcMain.on('nudge', async (_e, which) => {
   dot.destroy();
 });
 
+// ---- Symbol auf dem Desktop ----
+function desktopIcon() {
+  shell.writeShortcutLink(path.join(app.getPath('desktop'), 'DESKED.lnk'), { target: process.execPath, description: 'iPhone oder iPad als Bildschirm', icon: path.join(__dirname, 'docs', 'icon.ico'), iconIndex: 0 });
+}
+// Bis 1.6 hieß das Programm Zweitbild. Das alte Symbol würde nach dem Update weiter die alte Version starten.
+async function replaceOldIcon() {
+  const old = path.join(app.getPath('desktop'), 'Zweitbild.lnk');
+  if (!fs.existsSync(old) || !/\\Zweitbild\.exe$/i.test(shell.readShortcutLink(old).target)) return;
+  desktopIcon();
+  await shell.trashItem(old);
+}
+
 // ---- Schlüssel ----
 ipcMain.handle('key', (_e, fresh) => {
   if (fresh) {
-    if (app.isPackaged && !fs.existsSync(KEY)) { // erster Start: Symbol auf den Desktop
-      shell.writeShortcutLink(path.join(app.getPath('desktop'), 'DESKED.lnk'), { target: process.execPath, description: 'iPhone oder iPad als Bildschirm', icon: path.join(__dirname, 'docs', 'icon.ico'), iconIndex: 0 });
-    }
+    if (app.isPackaged && !fs.existsSync(KEY)) desktopIcon(); // erster Start
     fs.writeFileSync(KEY, fresh);
   }
   return fs.existsSync(KEY) ? fs.readFileSync(KEY, 'utf8') : '';
@@ -147,7 +157,7 @@ ipcMain.handle('allow', async () => {
   if (win.isMinimized()) win.restore();
   win.flashFrame(true);
   const { response } = await dialog.showMessageBox(win, { type: 'question', title: 'DESKED', message: 'Neues Gerät verbinden?',
-    detail: 'Jemand hat den richtigen Code eingegeben. Klick nur auf „Verbinden“, wenn du das gerade selbst warst.\n\nDas Gerät sieht danach deinen Bildschirm und die geteilte Zwischenablage und kann Stream Deck und Soundboard bedienen, bis du „Alle Geräte abmelden“ wählst.',
+    detail: 'Jemand hat den richtigen Code eingegeben. Klick nur auf „Verbinden“, wenn du das gerade selbst warst.\n\nDas Gerät sieht danach deinen Bildschirm und die geteilte Zwischenablage und kann Stream Deck und Soundboard bedienen, auch Sounds löschen und neue von MyInstants laden, bis du „Alle Geräte abmelden“ wählst.',
     buttons: ['Verbinden', 'Ablehnen'], defaultId: 1, cancelId: 1, noLink: true, signal: AbortSignal.timeout(60000) });
   return response === 0;
 });
@@ -215,7 +225,7 @@ ipcMain.handle('press', async (_e, id) => {
 });
 // Programmdatei einer App aus dem Microsoft Store. Ihr Ordner heißt nach jedem Update anders.
 async function storeApp(family, id) {
-  const { stdout } = await run('powershell.exe', ['-NoProfile', '-Command', `$p = Get-AppxPackage | Where-Object PackageFamilyName -eq '${family}'; Join-Path $p.InstallLocation ((Get-AppxPackageManifest $p).Package.Applications.Application | Where-Object Id -eq '${id}').Executable`], { windowsHide: true });
+  const { stdout } = await run('powershell.exe', ['-NoProfile', '-Command', `$p = Get-AppxPackage | Where-Object PackageFamilyName -eq '${family}'; Join-Path $p.InstallLocation ((Get-AppxPackageManifest $p).Package.Applications.Application | Where-Object Id -eq '${id}').Executable`], { windowsHide: true, timeout: 15000 });
   return stdout.trim();
 }
 ipcMain.handle('icon', async (_e, id) => {
@@ -236,11 +246,21 @@ ipcMain.handle('choose-program', async () => {
 const MAX_SOUNDS = 500; // darüber wird die Liste zu groß für eine Nachricht ans Gerät
 const isSound = /\.(mp3|wav|ogg|m4a|aac|flac|opus|webm)$/i;
 const sounds = () => fs.readdirSync(SOUNDS).filter((f) => isSound.test(f)).sort((a, b) => a.localeCompare(b, 'de', { numeric: true })).slice(0, MAX_SOUNDS);
+function readShelf() {
+  try { return JSON.parse(fs.readFileSync(SHELF, 'utf8')); } catch (e) {
+    if (e.code === 'ENOENT') return null; // noch nichts geordnet
+    if (!(e instanceof SyntaxError)) throw e; // gerade gesperrt: lieber ein Fehler als alle Kategorien überschreiben
+    fs.renameSync(SHELF, SHELF + '.defekt');
+    return null;
+  }
+}
+// ponytail: Dateien über MAX_SOUNDS hinaus verlieren beim nächsten Ordnen ihre Kategorie, erst bei Bedarf lösen
 ipcMain.handle('sounds', (_e, groups) => {
-  if (groups) fs.writeFileSync(SHELF, JSON.stringify(tidy(groups, sounds()), null, 1));
-  let known = null;
-  try { known = JSON.parse(fs.readFileSync(SHELF, 'utf8')); } catch { /* noch nichts geordnet */ }
-  return tidy(known, sounds());
+  if (groups) { // erst daneben schreiben, dann tauschen, sonst bleibt nach einem Absturz eine halbe Datei
+    fs.writeFileSync(SHELF + '.neu', JSON.stringify(tidy(groups, sounds()), null, 1));
+    fs.renameSync(SHELF + '.neu', SHELF);
+  }
+  return tidy(readShelf(), sounds());
 });
 ipcMain.handle('sounds-drop', async (_e, names) => { // in den Papierkorb von Windows, nie endgültig
   let gone = 0;
@@ -347,6 +367,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { win.restore(); win.focus(); });
   app.whenReady().then(async () => {
+    if (app.isPackaged) replaceOldIcon().catch((e) => console.error('Symbol:', e.message));
     if (fs.existsSync(ON_FLAG)) await extendOff().catch(() => {}); // Rest nach einem Absturz
     session.defaultSession.setDisplayMediaRequestHandler(async (_req, done) => {
       let video;

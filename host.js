@@ -1,4 +1,4 @@
-const PAGE = 'https://survivorbb-web.github.io/Zweitbild/';
+const PAGE = 'https://survivorbb-web.github.io/DESKED/';
 const $ = (id) => document.getElementById(id);
 const peers = new Set(); // { pc, dc, id, name, role, size, seen, tile }
 const ROLES = { mirror: 'Spiegeln', extend: 'Erweitern', deck: 'Stream Deck', sound: 'Soundboard' };
@@ -15,7 +15,7 @@ let chain = Promise.resolve();
 const inOrder = (fn) => (chain = chain.then(fn).catch((e) => { error = e.message; console.error(e); render(); }));
 
 const live = () => [...peers].filter((p) => p.dc?.readyState === 'open');
-const send = (p, obj) => { if (p.dc?.readyState === 'open') p.dc.send(JSON.stringify(obj)); };
+const send = (p, obj) => { if (p.dc?.readyState === 'open') try { p.dc.send(JSON.stringify(obj)); } catch (e) { console.error('Senden:', e.message); } }; // zu groß: die anderen Geräte und dieses Fenster laufen weiter
 const tell = (obj) => live().forEach((p) => send(p, obj));
 const showing = (role) => live().filter((p) => p.role === role);
 // Zwei iPads heißen „iPad“ und „iPad 2“.
@@ -305,16 +305,16 @@ const shelfNow = () => ({ t: 'sounds', items: sounds.map((id) => ({ id, name: so
 const icons = new Map(); // Kennung und Pfad -> Bild
 async function equip(p) {
   send(p, state(p)); // zuerst die Aufgabe, dann der Inhalt dazu
-  if (p.role === 'sound') send(p, shelfNow());
+  if (p.role === 'sound') { send(p, shelfNow()); send(p, audio()); }
   if (p.role === 'deck') {
     send(p, { t: 'deck', items: deck.map(({ id, name, type, what }) => ({ id, name, type, what: type === 'ready' ? what : '', keys: type === 'keys' ? what.map(keyName) : undefined })) });
+    send(p, audio()); // vor den Symbolen, die brauchen manchmal Sekunden
     for (const b of deck.filter((x) => x.type === 'open')) {
       const mark = b.id + b.what;
       if (!icons.has(mark)) icons.set(mark, await pc.icon(b.id));
       if (icons.get(mark)) send(p, { t: 'icon', id: b.id, image: icons.get(mark) });
     }
   }
-  if (p.role === 'deck' || p.role === 'sound') send(p, audio());
 }
 async function press(p, id) {
   const b = deck.find((x) => x.id === id);
@@ -334,8 +334,8 @@ function loadSounds(op) {
     const next = shelf.flatMap((g) => g.items);
     sounds.filter((id) => !next.includes(id)).forEach(board.forget);
     sounds = next;
-    showing('sound').forEach((p) => send(p, shelfNow()));
     shelfView.show(shelfNow());
+    showing('sound').forEach((p) => send(p, shelfNow()));
   }));
 }
 // ---- MyInstants ----

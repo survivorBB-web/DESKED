@@ -1,10 +1,11 @@
-// Durchlauf mit dem echten Programm: DESKED muss laufen. Start: electron\electron.exe test\e2e.js [Adresse der Seite]
+// Durchlauf mit dem echten Programm: DESKED muss laufen. Start: electron\electron.exe test\e2e.js <Datenordner> [Adresse der Seite]
+// Der Datenordner ist Pflicht: Mit dem Schlüssel aus data\ würde sich der Test sonst mit dem Programm verbinden, das gerade benutzt wird.
 // Die Zwischenablage der Testseite ist nachgebaut, weil sie sonst dieselbe wie die des PCs wäre.
 require('./still.js');
 const { app, BrowserWindow, clipboard, screen } = require('electron');
 const http = require('node:http'), fs = require('node:fs'), path = require('node:path');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-app.setPath('userData', path.join(__dirname, '..', 'data', 'test'));
+app.setPath('userData', path.join(process.argv[2], 'test'));
 const root = path.join(__dirname, '..', 'docs');
 let failed = 0;
 const check = (name, ok, info = '') => { if (!ok) failed++; console.log(ok ? 'OK    ' : 'FEHLER', name, info); };
@@ -17,12 +18,12 @@ app.whenReady().then(async () => {
     r.end(fs.existsSync(f) ? fs.readFileSync(f) : '');
   });
   await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-  const page = process.argv[2]?.startsWith('http') ? process.argv[2] : `http://127.0.0.1:${srv.address().port}/`;
-  const key = process.env.ZB_KEY || fs.readFileSync(path.join(__dirname, '..', 'data', 'schluessel.txt'), 'utf8');
+  const page = process.argv[3]?.startsWith('http') ? process.argv[3] : `http://127.0.0.1:${srv.address().port}/`;
+  const key = fs.readFileSync(path.join(process.argv[2], 'schluessel.txt'), 'utf8');
   const win = new BrowserWindow({ width: 1180, height: 820, show: true, useContentSize: true, webPreferences: { backgroundThrottling: false } });
   const js = (code) => win.webContents.executeJavaScript(code, true);
   const until = async (code, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(200)) if (await js(code).catch(() => false)) return true; return false; };
-  const shot = async (name) => { try { fs.writeFileSync(path.join(__dirname, '..', 'data', name + '.png'), (await win.webContents.capturePage()).toPNG()); } catch (e) { console.log('Screenshot', name, 'nicht möglich:', e.message); } };
+  const shot = async (name) => { try { fs.writeFileSync(path.join(process.argv[2], name + '.png'), (await win.webContents.capturePage()).toPNG()); } catch (e) { console.log('Screenshot', name, 'nicht möglich:', e.message); } };
   const frames = async () => js(`(async()=>{const s=async()=>[...(await pc.getStats()).values()].find(r=>r.type==='inbound-rtp');const a=await s();await new Promise(r=>setTimeout(r,3000));const b=await s();const st=await pc.getStats();const c=[...st.values()].find(r=>r.type==='candidate-pair'&&r.nominated);
     return {w:video.videoWidth,h:video.videoHeight,fps:(b.framesDecoded-a.framesDecoded)/3,kbit:Math.round((b.bytesReceived-a.bytesReceived)*8/3000),codec:st.get(b.codecId)?.mimeType,weg:st.get(c?.localCandidateId)?.candidateType+'/'+st.get(c?.remoteCandidateId)?.candidateType}})()`);
   // Mittlere Helligkeit und Streuung: ein schwarzes Bild fällt auf

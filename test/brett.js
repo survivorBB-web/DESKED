@@ -216,6 +216,20 @@ app.whenReady().then(async () => {
   // ---- Bleibt nach dem Neuladen ----
   await cdp('Page.reload'); await sleep(1500);
   await is('Reihenfolge und Kategorien bleiben nach dem Neustart des Fensters', 'Musik:dba -:c');
+
+  // ---- Kaputte oder gesperrte Ordnung ----
+  const shelfFile = path.join(data, 'soundboard.json'), good = fs.readFileSync(shelfFile, 'utf8');
+  fs.renameSync(shelfFile, shelfFile + '.weg'); fs.mkdirSync(shelfFile); // ein Ordner an dieser Stelle lässt sich nicht lesen, wie eine gesperrte Datei
+  check('Nicht lesbare Ordnung wird nicht überschrieben', await run("loadSounds({ do: 'add', name: 'Nein' }).then(() => 'ging', () => 'Fehler')") === 'Fehler' && fs.statSync(shelfFile).isDirectory());
+  fs.rmdirSync(shelfFile); fs.renameSync(shelfFile + '.weg', shelfFile);
+  await run('loadSounds().then(() => 0)');
+  await is('  danach ist alles wieder da', 'Musik:dba -:c');
+  fs.writeFileSync(shelfFile, good.slice(0, 40));
+  await run('loadSounds().then(() => 0)');
+  check('Halbe Datei wird zur Seite gelegt', fs.readFileSync(shelfFile + '.defekt', 'utf8') === good.slice(0, 40) && await run('sounds.length > 2'));
+  fs.rmSync(shelfFile + '.defekt'); fs.writeFileSync(shelfFile, good);
+  await run('loadSounds().then(() => 0)');
+  check('Zu große Nachricht an ein Gerät hält das Fenster nicht auf', await run("(() => { try { send({ dc: { readyState: 'open', send() { throw new Error('Test: zu groß'); } } }, {}); return true; } catch { return false; } })()"));
   await run(`board.volume('ears', ${home.ears}); board.restart(${home.again}); board.mix(${home.on}); 0`);
   for (const f of fs.readdirSync(dir)) if (/^zz /.test(f) || f.startsWith(title)) fs.rmSync(path.join(dir, f));
   console.log(bad ? `${bad} FEHLER` : 'ALLES OK');
