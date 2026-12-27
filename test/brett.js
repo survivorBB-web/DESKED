@@ -92,7 +92,15 @@ app.whenReady().then(async () => {
   { const a = await pc.at(snd('zz a')), b = await pc.at(snd('zz d')); await pc.point('down', a.x, a.y); for (const t of [.3, .6, 1]) { await pc.point('move', a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t); await sleep(60); } await key(cdp, 'Escape', 27); await pc.point('up', b.x, b.y); await sleep(200); }
   await is('  Escape bricht das Ziehen ab', 'Memes:db -:ace');
   await pc.click(snd('zz a')); await pc.click(snd('zz c')); await shot('pc-auswahl');
-  check('  Anklicken wählt aus, spielt nichts', await run("document.querySelector('.shelf-tray b').textContent === '2 gewählt' && !board.state.playing.length"));
+  check('  Anklicken wählt aus und spielt den letzten ab, nicht beide', await until(() => run("document.querySelector('.shelf-tray b').textContent === '2 gewählt' && board.state.playing.join() === 'zz c.wav'")), await run('board.state.playing.join()'));
+  await pc.click(snd('zz c')); check('  Noch einmal klicken: abgewählt und still', await until(() => run("document.querySelector('.shelf-tray b').textContent === '1 gewählt' && !board.state.playing.length")));
+  await pc.click(snd('zz c')); await run('board.hush(); 0'); await pc.click(snd('zz c')); await sleep(300);
+  check('  Abwählen startet einen beendeten Sound nicht neu', await run('!board.state.playing.length'));
+  await run("board.toggle('zz e.wav').then(() => 0)"); await pc.click(snd('zz c'));
+  check('  Anhören beendet keinen Sound, den andere gerade hören', await until(() => run("board.state.playing.join() === 'zz e.wav,zz c.wav'")), await run('board.state.playing.join()'));
+  await run('board.hush(); 0'); await run("board.toggle('zz c.wav').then(() => 0)"); await pc.click(snd('zz c')); await pc.click(snd('zz c')); await sleep(200);
+  check('  auch nicht, wenn es derselbe ist', await run("board.state.playing.join() === 'zz c.wav'"), await run('board.state.playing.join()'));
+  await run('board.hush(); 0');
   await pc.drag(snd('zz c'), snd('zz b'), 1);
   await is('  Zwei gewählte zusammen ziehen', 'Memes:dbac -:e');
   const choose = (js, text) => js(`(() => { const s = document.querySelector('.shelf-tray select'); s.value = [...s.options].find((o) => o.text === ${JSON.stringify(text)}).value; s.dispatchEvent(new Event('change')); })()`);
@@ -197,7 +205,7 @@ app.whenReady().then(async () => {
   { const { x, y } = await phone.at(snd('zz b')); const before = await js("$('pads').scrollTop"); await phone.point('down', x, y); for (let i = 1; i < 10; i++) { await phone.point('move', x, y - i * 14); await sleep(16); } await phone.point('up'); await sleep(300);
     check('  Schnelles Wischen verschiebt nichts', await order() === 'Musik:d Memes:bac -:' && await js("document.querySelectorAll('.held, .shelf-gap').length === 0"), await js("$('pads').scrollTop") + ' vorher ' + before); }
   const slow = async (find, during) => { const { x, y } = await phone.at(find); await phone.point('down', x, y); await sleep(80); if (during) await during(); await sleep(280); await phone.point('up'); await sleep(250); };
-  await phone.click(snd('zz b')); await slow(snd('zz a'));
+  await phone.click(snd('zz b')); check('  Antippen beim Bearbeiten spielt am PC', await until(() => run("board.state.playing.join() === 'zz b.wav'"))); await slow(snd('zz a'));
   check('  Langsames Antippen wählt dazu, statt zu verschieben', await js("document.querySelector('.shelf-tray b').textContent === '2 gewählt'") && await order() === 'Musik:d Memes:bac -:', await order());
   await slow(snd('zz c'), () => run("loadSounds({ do: 'name', group: shelf[1].id, name: 'Memes 2' })"));
   check('  Änderung vom PC während des Haltens stört nicht', await js("document.querySelector('.shelf-tray b').textContent === '3 gewählt' && !document.querySelector('.held, .shelf-gap')") && await until(() => js("[...document.querySelectorAll('.shelf-group input')].some((e) => e.value === 'Memes 2')")));

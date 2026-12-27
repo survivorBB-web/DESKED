@@ -49,10 +49,10 @@ app.whenReady().then(async () => {
   await js('parts.length = 0; gaps = 0; 0');
   const at = {}, now = async (k) => { at[k] = await js('parts.reduce((n, p) => n + p.length, 0)'); };
   await sleep((SECONDS - 10) * 1000);
-  await now('an'); await host("play(null, 'zz pruefton.wav'); 0"); await sleep(3000); await now('aus');
+  await now('an'); await host("play(null, 'zz pruefton.wav'); 0"); await sleep(1500); await host("board.preview(sounds.find((s) => !s.startsWith('zz')), true); 0"); await sleep(1500); await now('aus');
   await sleep(2500);
   await host('board.mute(true)'); await now('stumm'); await host("play(null, 'zz pruefton.wav'); 0"); await sleep(3000); await now('ende');
-  await host("board.hush(); 0"); await sleep(500); await now('probe'); await host("board.toggle('zz pruefton.wav', true); 0"); await sleep(2000); await now('probeEnde'); // Anhören bei MyInstants
+  await host("board.hush(); 0"); await sleep(500); await now('probe'); await host("board.toggle('zz pruefton.wav', true); 0"); await sleep(2000); await now('probeEnde'); // Anhören bei MyInstants und beim Bearbeiten
   const heard = await host('board.state.playing.length');
   await host('board.mute(false); board.hush()');
   const r = await js(`(() => {
@@ -77,6 +77,7 @@ app.whenReady().then(async () => {
   check('  nichts verzerrt', hurt(both) === 0 && Math.max(...both.map((x) => x[3])) < .99, `gestört ${hurt(both)} von ${both.length}, Spitze ${Math.max(...both.map((x) => x[3])).toFixed(2)}`);
   check('Mikro stumm: Stimme weg, Sound bleibt', mid(only, 0) < .001 && mid(only, 1) > .08, `Stimme ${mid(only, 0).toFixed(4)}, Sound ${mid(only, 1).toFixed(3)}`);
   check('Anhören bei MyInstants: der Sound läuft, andere hören ihn nicht', heard === 1 && mid(tried, 1) < .001, `läuft ${heard}, Sound ${mid(tried, 1).toFixed(4)}`);
+  check('  Anhören nebenbei macht die Sounds bei anderen nicht leiser', Math.abs(dB(mid(both, 1) / mid(only, 1))) < .5, `${dB(mid(both, 1) / mid(only, 1))} dB`);
   await host("navigator.mediaDevices.getUserMedia = echt; pruefCtx.close(); board.volume('ears', tonVorher.ears); board.volume('cable', tonVorher.cable); board.mix(false).then(() => tonVorher.on && board.mix(true))");
   fs.rmSync(file);
   console.log(bad ? `${bad} FEHLER` : 'ALLES OK');

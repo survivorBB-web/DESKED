@@ -180,13 +180,13 @@ function openShelf({ root, scroller, send }) {
     send({ t: 'sound', id });
     e.classList.remove('hit'); void e.offsetWidth; e.classList.add('hit'); // kurzes Aufleuchten als Antwort auf den Tipp
   }
-  function pick(id) { if (!picked.delete(id)) picked.add(id); show(); }
+  function pick(id) { const on = !picked.delete(id); if (on) picked.add(id); show(); send({ t: 'try', id, on }); }
   // Nur Farben und Texte, ohne neu aufzubauen
   function show() {
     for (const e of list.querySelectorAll('.snd')) {
       const on = view === 'edit' ? picked.has(e.dataset.id) : playing.includes(e.dataset.id);
       e.setAttribute('aria-pressed', on);
-      e.title = view === 'edit' ? 'Anklicken wählt aus. Ziehen verschiebt. Tastatur: Pfeil links und rechts.' : 'Abspielen';
+      e.title = view === 'edit' ? 'Anklicken wählt aus und spielt ab, nur du hörst es. Noch einmal beendet beides. Ziehen verschiebt. Tastatur: Pfeil links und rechts.' : 'Abspielen';
     }
     for (const e of hits.querySelectorAll('.shelf-try')) {
       const on = playing.includes(e.dataset.id);
@@ -196,7 +196,7 @@ function openShelf({ root, scroller, send }) {
     amount.textContent = `${picked.size} gewählt`; move.value = '';
     const none = !groups.some((g) => g.items.length);
     note.textContent = view === 'play' ? (none ? edit.hidden ? 'Noch keine Sounds am PC.' : 'Noch keine Sounds. Klick auf „Bearbeiten“, dann auf „MyInstants“.' : '')
-      : view === 'edit' ? (none ? 'Noch keine Sounds. „MyInstants“ holt dir welche.' : touch ? 'Gedrückt halten und ziehen verschiebt. Antippen wählt aus, auch mehrere.' : 'Ziehen verschiebt. Anklicken wählt aus, auch mehrere.')
+      : view === 'edit' ? (none ? 'Noch keine Sounds. „MyInstants“ holt dir welche.' : touch ? 'Gedrückt halten und ziehen verschiebt. Antippen wählt aus und spielt ab.' : 'Ziehen verschiebt. Anklicken wählt aus und spielt ab, nur für dich.')
       : !found ? 'Sucht …' : found.error || (!found.items.length ? 'Nichts gefunden. Versuch ein anderes Wort, am besten auf Englisch.' : page > 1 && !found.page ? 'Weitere Sounds zeigt DESKED erst ab Version 1.8 am PC.' : around ? 'Das waren alle. Es geht wieder von vorn los.' : asked ? '' : 'Gerade beliebt in Deutschland:');
     more.disabled = !found;
   }

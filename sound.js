@@ -90,7 +90,7 @@ function openBoard({ read, changed }) {
     for (const which of ['ears', 'cable']) {
       const o = out[which];
       if (!o) continue;
-      const v = share(which) / Math.sqrt(Math.max(1, playing.size));
+      const v = share(which) / Math.sqrt(Math.max(1, [...playing.values()].filter((r) => which === 'ears' || !r.test).length)); // Anhören macht die Sounds bei anderen nicht leiser
       if (now) o.bus.gain.value = v; else o.bus.gain.setTargetAtTime(v, o.ctx.currentTime, .02);
     }
   }
@@ -118,12 +118,12 @@ function openBoard({ read, changed }) {
     for (const { ctx, src, gain } of run.parts) { gain.gain.setTargetAtTime(0, ctx.currentTime, .008); src.onended = null; src.stop(ctx.currentTime + .05); } // kurz ausblenden, sonst knackt es
     finish(id, run);
   }
-  // test: nur auf dem Kopfhörer, zum Anhören vor dem Hinzufügen
+  // test: nur auf dem Kopfhörer, zum Anhören bei MyInstants und beim Bearbeiten. Davon läuft immer nur einer.
   async function toggle(id, test) {
     if (playing.has(id)) { stop(id); if (test || !again) return; }
-    if (again) [...playing.keys()].forEach(stop); // „Tippen startet neu“: immer nur ein Sound, der neue löst den alten ab
+    for (const [k, r] of [...playing]) if (test ? r.test : again) stop(k); // „Tippen startet neu“: der neue Sound löst den alten ab. Anhören löst nur Anhören ab, andere hören ihren Sound weiter.
     if (playing.size >= 12) return;
-    const run = { parts: [] };
+    const run = { parts: [], test };
     playing.set(id, run);
     try {
       const item = await load(id), to = [await bus('ears')];
@@ -147,6 +147,7 @@ function openBoard({ read, changed }) {
   refresh();
   return {
     toggle, refresh,
+    async preview(id, yes) { const run = playing.get(id); if (yes ? !run : run?.test) await toggle(id, true); }, // beim Bearbeiten; was andere hören, bleibt unberührt
     hush() { [...playing.keys()].forEach(stop); },
     mute(m = !muted) { muted = m; if (stream) stream.getAudioTracks()[0].enabled = !m; changed(); },
     mix(yes) { on = yes; store('an', yes ? '1' : '0'); return refresh(); },

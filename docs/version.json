@@ -1,8 +1,6 @@
 {
-  "version": "1.8.0",
+  "version": "1.8.1",
   "notes": [
-    "Updates: DESKED sieht selbst nach neuen Versionen. Am PC reicht ein Klick auf „Jetzt aktualisieren“, iPhone und iPad ziehen von selbst nach.",
-    "„Tippen startet neu“: Ein Tipp auf einen anderen Sound beendet jetzt auch den, der gerade läuft.",
-    "MyInstants: „Neue Sounds“ holt mit jedem Klick andere Sounds, bei einer Suche weitere Treffer."
+    "Soundboard bearbeiten: Ein Klick auf einen Sound wählt ihn aus und spielt ihn ab. Nur du hörst ihn, andere nicht."
   ]
 }

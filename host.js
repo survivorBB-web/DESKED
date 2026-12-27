@@ -369,6 +369,7 @@ function boardMessage(p, m) {
   const answer = (reply) => (p ? send(p, reply) : shelfView.show(reply));
   const failed = (e) => { console.error(e); hint(p, 'Das ließ sich nicht speichern.'); answer(shelfNow()); };
   if (m.t === 'sound' && typeof m.id === 'string') play(p, m.id);
+  else if (m.t === 'try' && sounds.includes(m.id)) board.preview(m.id, !!m.on).catch((e) => hint(p, e.message)); // Anhören beim Bearbeiten
   else if (m.t === 'again') board.restart(!!m.on);
   else if (m.t === 'edit') loadSounds(m).catch(failed);
   else if (m.t === 'drop' && Array.isArray(m.ids)) pc.dropSounds(m.ids).then((text) => { if (text) hint(p, text); return loadSounds(); }).catch(failed);
