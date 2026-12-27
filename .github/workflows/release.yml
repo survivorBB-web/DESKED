@@ -16,10 +16,14 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $news = Get-Content docs/version.json -Raw -Encoding utf8 | ConvertFrom-Json
           if ($env:GITHUB_REF_NAME -ne "v$($news.version)") { throw 'docs/version.json nennt eine andere Version als der Tag' }
-          node test/update.test.js; if ($LASTEXITCODE) { throw 'Die Update-Prüfung ist durchgefallen' }
           gh release download v41.3.0 -R electron/electron -p electron-v41.3.0-win32-x64.zip -O electron.zip
           if ((Get-FileHash electron.zip).Hash -ne '08b60e4af9f39809b8e99f14036a5d150871f5e8e25e02c957c2a0f54eccd10d') { throw 'Prüfsumme von Electron stimmt nicht' }
           Expand-Archive electron.zip electron
+          # mit dem Node aus Electron, denn damit läuft das Update später auch
+          $env:ELECTRON_RUN_AS_NODE = 1
+          $said = ./electron/electron.exe test/update.test.js 2>&1 | Out-String # die Umleitung wartet auch auf das Ende
+          $code = $LASTEXITCODE; $env:ELECTRON_RUN_AS_NODE = $null; $said
+          if ($code -or $said -notmatch 'alles in Ordnung') { Write-Output "::error::Update-Prüfung ($code): $($said -replace '\r?\n', ' | ')"; exit 1 }
           ./build.ps1
           Copy-Item build/DESKED-PC.zip build/Zweitbild-PC.zip # alte Links gehen weiter
           $notes = @($news.notes | ForEach-Object { "- $_" }) -join "`n"
