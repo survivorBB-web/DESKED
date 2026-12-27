@@ -72,7 +72,11 @@ app.whenReady().then(async () => {
   await run("window.starts = 0; { const s = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { window.starts++; return s.apply(this, a); }; } 0");
   await pc.click(snd('zz a')); await until(() => run('starts === 1')); await pc.click(snd('zz a'));
   check('  „Tippen startet neu“: zweiter Klick beginnt von vorn, läuft nur einmal', await until(() => run(`starts === 2 && ${since} === 1 && board.state.playing.length === 1`)), await run('starts'));
-  await run('board.hush()');
+  await pc.click(snd('zz b'));
+  check('  ein anderer Sound löst den laufenden ab', await until(() => run("board.state.playing.join() === 'zz b.wav'")), await run('board.state.playing.join()'));
+  await pc.click(by('button', 'Tippen stoppt')); await pc.click(snd('zz a'));
+  check('  „Tippen stoppt“: verschiedene Sounds laufen weiter zugleich', await until(() => run('board.state.playing.length === 2')));
+  await run('board.restart(true); board.hush()');
 
   // ---- Bearbeiten am PC ----
   await pc.click(by('button', 'Bearbeiten'));
@@ -112,6 +116,19 @@ app.whenReady().then(async () => {
   // ---- MyInstants ----
   await pc.click(by('button', 'MyInstants'));
   check('MyInstants: beliebte Sounds erscheinen', await until(() => run("document.querySelectorAll('.shelf-hits li').length > 10"), 20000), await run("document.querySelector('.shelf-note').textContent"));
+  const files = "[...document.querySelectorAll('.shelf-hits .shelf-try')].map((e) => e.dataset.id)", page1 = await run(files);
+  await pc.click(by('button', 'Neue Sounds'));
+  check('  „Neue Sounds“ zeigt andere', await until(async () => { const now = await run(files); return now.length > 10 && now.filter((f) => page1.includes(f)).length < 3; }, 20000));
+  await run("window.netz = find; find = (text, page) => (page > 1 ? Promise.resolve({ t: 'found', text, page, items: [] }) : netz(text, page)); 0");
+  await pc.click(by('button', 'Neue Sounds'));
+  check('  am Ende geht es von vorn los und das steht da', await until(() => run("document.querySelectorAll('.shelf-hits li').length > 10 && /von vorn/.test(document.querySelector('.shelf-note').textContent)"), 20000), await run("document.querySelector('.shelf-note').textContent"));
+  await run('find = netz; 0');
+  await run('board.restart(true); 0');
+  await pc.click("document.querySelectorAll('.shelf-try')[0]"); await until(() => run('board.state.playing.length === 1'), 15000);
+  const before = await run('board.state.playing[0]');
+  await pc.click("document.querySelectorAll('.shelf-try')[1]");
+  check('  „Tippen startet neu“: auch beim Anhören löst der neue Sound den alten ab', await until(() => run(`board.state.playing.length === 1 && board.state.playing[0] !== ${JSON.stringify(before)}`), 15000));
+  await run('board.hush(); board.restart(false); 0');
   await pc.click("document.querySelector('.shelf-form input')"); await pc.type('vine boom'); await key(cdp, 'Enter', 13);
   check('  Suche findet „vine boom“', await until(() => run("/vine boom/i.test(document.querySelector('.shelf-hits li')?.textContent) && !document.querySelector('.shelf-note').textContent"), 20000));
   await pc.click("document.querySelector('.shelf-try')");
@@ -196,6 +213,15 @@ app.whenReady().then(async () => {
   await phone.click(by('button', 'MyInstants')); await js('dc.send = sendAlt; 0'); await run('loadSounds()'); // die erste Anfrage ging verloren
   check('  MyInstants: beliebte Sounds am iPhone', await until(() => js("document.querySelectorAll('.shelf-hits li').length > 10"), 20000));
   check('  Einfügen geht ins Suchfeld, nicht in die Zwischenablage des PCs', await js("(() => { const e = new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: new DataTransfer() }); document.querySelector('.shelf-form input').dispatchEvent(e); return !e.defaultPrevented; })()"));
+  { const files = "[...document.querySelectorAll('.shelf-hits .shelf-try')].map((e) => e.dataset.id)", page1 = await js(files);
+    await js("$('pads').scrollTop = 900; 0"); await sleep(200);
+    await phone.click(by('button', 'Neue Sounds'));
+    check('  „Neue Sounds“ am iPhone zeigt andere und springt nach oben', await until(async () => { const now = await js(files); return now.length > 10 && now.filter((f) => page1.includes(f)).length < 3; }, 20000) && await until(() => js("$('pads').scrollTop < 5")), await js("$('pads').scrollTop"));
+    await snap('iphone-neue-sounds');
+    await run('window.netz = find; find = (text) => netz(text).then(({ page, ...old }) => old); 0'); // so antwortet DESKED 1.7 am PC
+    await phone.click(by('button', 'Neue Sounds'));
+    check('  mit älterem DESKED am PC steht da, warum nichts Neues kommt', await until(() => js("document.querySelectorAll('.shelf-hits li').length > 10 && /ab Version 1.8/.test(document.querySelector('.shelf-note').textContent)"), 20000));
+    await run('find = netz; 0'); }
   await phone.click("document.querySelector('.shelf-form input')"); await phone.type('bruh'); await key(raw, 'Enter', 13);
   check('  Suche am iPhone', await until(() => js("/bruh/i.test(document.querySelector('.shelf-hits li')?.textContent)"), 20000));
   await snap('iphone-myinstants');

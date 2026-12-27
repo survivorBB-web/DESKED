@@ -10,13 +10,18 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $news = Get-Content docs/version.json -Raw -Encoding utf8 | ConvertFrom-Json
+          if ($env:GITHUB_REF_NAME -ne "v$($news.version)") { throw 'docs/version.json nennt eine andere Version als der Tag' }
+          node test/update.test.js; if ($LASTEXITCODE) { throw 'Die Update-Prüfung ist durchgefallen' }
           gh release download v41.3.0 -R electron/electron -p electron-v41.3.0-win32-x64.zip -O electron.zip
           if ((Get-FileHash electron.zip).Hash -ne '08b60e4af9f39809b8e99f14036a5d150871f5e8e25e02c957c2a0f54eccd10d') { throw 'Prüfsumme von Electron stimmt nicht' }
           Expand-Archive electron.zip electron
           ./build.ps1
           Copy-Item build/DESKED-PC.zip build/Zweitbild-PC.zip # alte Links gehen weiter
-          gh release create $env:GITHUB_REF_NAME build/DESKED-PC.zip build/Zweitbild-PC.zip --title "DESKED $env:GITHUB_REF_NAME" --notes "ZIP-Datei laden, entpacken, DESKED starten. Läuft noch Zweitbild 1.6 oder älter, vorher beenden. Danach iPhone und iPad über den neuen QR-Code einmal neu verbinden. Anleitung: https://survivorbb-web.github.io/DESKED/"
+          $notes = @($news.notes | ForEach-Object { "- $_" }) -join "`n"
+          "$notes`n`nAb Version 1.8.0 aktualisiert sich DESKED selbst, unten im Fenster unter Updates. Zum ersten Mal oder von einer älteren Version: DESKED beenden, DESKED-PC.zip laden, den alten Ordner durch den neuen ersetzen, DESKED starten. Anleitung: https://survivorbb-web.github.io/DESKED/" | Set-Content notes.md -Encoding utf8
+          gh release create $env:GITHUB_REF_NAME (Get-ChildItem build/*.zip).FullName --title "DESKED $env:GITHUB_REF_NAME" --notes-file notes.md

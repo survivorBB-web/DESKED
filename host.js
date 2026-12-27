@@ -44,7 +44,7 @@ function render() {
   document.body.classList.toggle('picture', all.some((p) => p.role === 'mirror' || p.role === 'extend'));
   document.body.classList.toggle('extended', all.some((p) => p.role === 'extend'));
   document.body.classList.toggle('connected', names.length > 0);
-  if (names.length !== shown) { shown = names.length; if (!shown && !['sound', 'deck'].includes(document.body.dataset.view)) show(''); } // Sounds und Tasten lassen sich auch ohne Gerät ordnen
+  if (names.length !== shown) { shown = names.length; if (!shown && !['sound', 'deck', 'update'].includes(document.body.dataset.view)) show(''); } // Sounds und Tasten lassen sich auch ohne Gerät ordnen
   drawMap();
   pc.viewers(showing('mirror').length + showing('extend').length);
   showCode();
@@ -341,14 +341,15 @@ function loadSounds(op) {
 // ---- MyInstants ----
 const offers = new Map(), loading = new Map(), taken = JSON.parse(localStorage.getItem('instants') || '{}'); // Datei dort -> Titel, -> laufendes Laden, -> Dateiname hier. Geladen wird nur, was eine Suche gezeigt hat.
 const has = (file) => Object.hasOwn(taken, file) && sounds.includes(taken[file]);
-async function find(text) {
-  const { html, error } = await pc.find(text);
-  if (error) return { t: 'found', text, items: [], error };
+async function find(text, page) {
+  page = Number.isInteger(page) && page > 0 && page < 1000 ? page : 1;
+  const { html, error } = await pc.find(text, page);
+  if (error) return { t: 'found', text, page, items: [], error };
   const items = [...new DOMParser().parseFromString(html, 'text/html').querySelectorAll('.instant')].map((e) => ({
     file: e.querySelector('[onclick]')?.getAttribute('onclick').match(/'(\/media\/sounds\/[^']+)'/)?.[1], name: e.querySelector('.instant-link')?.textContent.trim().slice(0, 100) }))
     .filter((r, i, all) => r.file && r.name && all.findIndex((x) => x.file === r.file) === i);
   for (const r of items) { offers.set(r.file, r.name); r.have = has(r.file); }
-  return { t: 'found', text, items };
+  return { t: 'found', text, page, items };
 }
 async function take(file, group) {
   if (!offers.has(file)) return { t: 'taken', file, error: 'Dieser Sound ließ sich nicht laden.' };
@@ -371,7 +372,7 @@ function boardMessage(p, m) {
   else if (m.t === 'again') board.restart(!!m.on);
   else if (m.t === 'edit') loadSounds(m).catch(failed);
   else if (m.t === 'drop' && Array.isArray(m.ids)) pc.dropSounds(m.ids).then((text) => { if (text) hint(p, text); return loadSounds(); }).catch(failed);
-  else if (m.t === 'find' && typeof m.text === 'string') find(m.text).then(answer, failed);
+  else if (m.t === 'find' && typeof m.text === 'string') find(m.text, m.page).then(answer, failed);
   else if (m.t === 'take' && typeof m.file === 'string') take(m.file, m.group).then(answer);
   else return false;
   return true;
@@ -605,6 +606,7 @@ function show(view) {
   document.body.dataset.view = view;
   if (view === 'clip') { drawClips(); $('shared').focus(); }
   if (view === 'deck') drawDeck();
+  if (view === 'update' && !upgrade) lookForUpdate();
   if (view === 'sound') { shelfView.go('play'); drawSounds(); drawDevices(); }
 }
 document.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => show(b.dataset.open); });
@@ -710,6 +712,39 @@ $('new').onsubmit = (e) => {
   if (!what) return void ($('deck-note').textContent = 'Das ist keine Adresse. Beispiel: twitch.tv');
   addButton({ name: new URL(what).hostname.replace(/^www\./, ''), type: 'web', what });
 };
+
+// ---- Updates ----
+let version = '', news = [], upgrade = null; // upgrade: die neuere Version, falls es eine gibt
+function drawUpdate(text, wait) {
+  $('update-note').textContent = text;
+  $('update-go').textContent = upgrade ? upgrade.whole ? 'Webseite öffnen' : 'Jetzt aktualisieren' : 'Nach Updates suchen';
+  $('update-go').title = upgrade?.whole ? 'Webseite öffnen: Dort gibt es die ZIP-Datei der neuen Version.' : upgrade ? 'Jetzt aktualisieren: lädt die neue Version und startet DESKED neu.' : 'Nach Updates suchen: fragt nach der neuesten Version.';
+  $('update-go').disabled = !!wait;
+  $('news-title').textContent = 'Neu in Version ' + (upgrade?.version || version);
+  $('news').replaceChildren(...(upgrade?.notes || news).map((t) => Object.assign(document.createElement('li'), { textContent: t })));
+  $('updates').replaceChildren('Updates', ...(upgrade ? [Object.assign(document.createElement('b'), { textContent: '1' })] : []));
+  if (upgrade) $('updates').setAttribute('aria-label', 'Updates, Version ' + upgrade.version + ' ist da'); else $('updates').removeAttribute('aria-label');
+}
+async function lookForUpdate() {
+  if ($('update-go').disabled) return; // sucht oder lädt schon
+  drawUpdate(`Du hast Version ${version}. Sucht …`, true);
+  const found = await pc.update();
+  if (!found.error) upgrade = found.offer;
+  drawUpdate(upgrade?.whole ? `Version ${upgrade.version} ist da, du hast ${version}. Diese gibt es nur als ganze ZIP-Datei auf der Webseite.` : !upgrade && found.error || (upgrade ? `Version ${upgrade.version} ist da, du hast ${version}. DESKED startet dabei neu, deine Geräte verbinden sich danach von selbst.` : `Du hast Version ${version}, das ist die neueste.`));
+}
+$('update-go').onclick = async () => {
+  if (!upgrade) return lookForUpdate();
+  drawUpdate('Wird geladen …', true);
+  drawUpdate(await pc.updateNow() || 'DESKED startet neu …');
+};
+pc.version().then((v) => {
+  ({ version, notes: news } = v);
+  const last = localStorage.getItem('version'), fresh = last ? last !== version : Object.keys(known).length > 0; // vor 1.8 wurde die Version noch nicht gemerkt
+  localStorage.setItem('version', version);
+  if (fresh) { document.body.dataset.view = 'update'; drawUpdate(`Update erfolgreich! Du hast jetzt Version ${version}.`); }
+  else setTimeout(lookForUpdate, 10000);
+  setInterval(() => { if (document.body.dataset.view !== 'update') lookForUpdate(); }, 6 * 3600e3);
+});
 
 // ---- Umleitung einrichten ----
 async function showRelay(on) {

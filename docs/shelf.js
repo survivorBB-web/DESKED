@@ -47,14 +47,14 @@ function openShelf({ root, scroller, send }) {
   const make = (tag, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
   const button = (cls, text, title, onclick) => Object.assign(make('button', cls, text), { type: 'button', title, onclick });
   const mark = (path) => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`; return t.content; };
-  const PLAY = 'M8 5.5v13l10.5-6.5z', STOP = 'M7 7h10v10H7z', UP = 'M6 15l6-6 6 6', OFF = 'M6 6l12 12M18 6L6 18';
+  const PLAY = 'M8 5.5v13l10.5-6.5z', STOP = 'M7 7h10v10H7z', UP = 'M6 15l6-6 6 6', OFF = 'M6 6l12 12M18 6L6 18', AGAIN = 'M19.5 12a7.5 7.5 0 1 1-2.2-5.3L19.5 9M19.5 4v5h-5';
   const touch = matchMedia('(pointer: coarse)').matches;
-  let groups = [], view = 'play', playing = [], picked = new Set(), found = null, asked = null, taking = new Set(), target = '', late = false, hold = null, drag = null, drawn = null;
+  let groups = [], view = 'play', playing = [], picked = new Set(), found = null, asked = null, page = 1, around = false, taking = new Set(), target = '', late = false, hold = null, drag = null, drawn = null;
 
   // ---- Gerüst ----
   const bar = (name, ...parts) => { const e = make('div', 'shelf-bar'); e.dataset.in = name; e.append(...parts); return e; };
-  const stops = button('', 'Tippen stoppt', 'Tippen stoppt: Läuft der Sound schon, beendet ihn der nächste Tipp.', () => send({ t: 'again', on: false }));
-  const restarts = button('', 'Tippen startet neu', 'Tippen startet neu: Läuft der Sound schon, beginnt er von vorn. Beenden geht mit „Alle stoppen“.', () => send({ t: 'again', on: true }));
+  const stops = button('', 'Tippen stoppt', 'Tippen stoppt: Läuft der Sound schon, beendet ihn der nächste Tipp. Verschiedene Sounds laufen zugleich.', () => send({ t: 'again', on: false }));
+  const restarts = button('', 'Tippen startet neu', 'Tippen startet neu: Jeder Tipp beendet, was gerade läuft, und beginnt von vorn. Beenden geht mit „Alle stoppen“.', () => send({ t: 'again', on: true }));
   const tap = make('div', 'shelf-tap'); tap.setAttribute('role', 'group'); tap.setAttribute('aria-label', 'Tippen auf einen laufenden Sound'); tap.append(stops, restarts);
   const edit = button('shelf-btn', 'Bearbeiten', 'Bearbeiten: Sounds verschieben, löschen, hinzufügen und in Kategorien ordnen.', () => go('edit'));
   const text = Object.assign(make('input', 'shelf-line'), { type: 'search', placeholder: 'Sound suchen', autocomplete: 'off', spellcheck: false, enterKeyHint: 'search', maxLength: 200 });
@@ -62,6 +62,8 @@ function openShelf({ root, scroller, send }) {
   const form = make('form', 'shelf-form');
   form.append(text, Object.assign(button('shelf-btn main', 'Suchen', 'Suchen: zeigt passende Sounds von MyInstants.'), { type: 'submit' }));
   form.onsubmit = (e) => { e.preventDefault(); if (touch) text.blur(); search(text.value.trim()); };
+  const more = button('shelf-btn shelf-more', '', 'Neue Sounds: zeigt andere Sounds von MyInstants, bei einer Suche weitere Treffer.', () => search(asked, found?.error ? page : page + 1));
+  more.append(mark(AGAIN), 'Neue Sounds');
   const into = make('select', 'shelf-line'), intoLabel = make('label', 'shelf-into', 'Kommt in');
   into.onchange = () => { target = into.value; };
   intoLabel.append(into);
@@ -80,7 +82,7 @@ function openShelf({ root, scroller, send }) {
     bar('play', tap, edit),
     bar('edit', button('shelf-btn main', 'Fertig', 'Fertig: zurück zum Abspielen.', () => go('play')), button('shelf-btn', 'MyInstants', 'MyInstants: neue Sounds suchen, anhören und hinzufügen.', () => go('find')),
       button('shelf-btn', 'Neue Kategorie', 'Neue Kategorie: ein eigener Abschnitt mit Überschrift.', () => rename(addGroup()))),
-    bar('find', button('shelf-btn', 'Fertig', 'Fertig: zurück zum Bearbeiten.', () => go('edit')), form, intoLabel),
+    bar('find', button('shelf-btn', 'Fertig', 'Fertig: zurück zum Bearbeiten.', () => go('edit')), more, form, intoLabel),
     note, list, hits, tray);
 
   // ---- Zustand ----
@@ -108,10 +110,11 @@ function openShelf({ root, scroller, send }) {
     if (to === 'find') { search(asked ?? ''); if (!touch) text.focus(); }
     draw();
   }
-  function search(what) {
-    asked = what; found = null; taking.clear();
-    drawHits(); send({ t: 'find', text: what });
+  function search(what, to = 1, wrapped = false) {
+    asked = what; page = to; around = wrapped; found = null; taking.clear();
+    drawHits(); ask();
   }
+  const ask = () => send({ t: 'find', text: asked, page });
 
   // ---- Zeichnen ----
   function draw() {
@@ -194,7 +197,8 @@ function openShelf({ root, scroller, send }) {
     const none = !groups.some((g) => g.items.length);
     note.textContent = view === 'play' ? (none ? edit.hidden ? 'Noch keine Sounds am PC.' : 'Noch keine Sounds. Klick auf „Bearbeiten“, dann auf „MyInstants“.' : '')
       : view === 'edit' ? (none ? 'Noch keine Sounds. „MyInstants“ holt dir welche.' : touch ? 'Gedrückt halten und ziehen verschiebt. Antippen wählt aus, auch mehrere.' : 'Ziehen verschiebt. Anklicken wählt aus, auch mehrere.')
-      : !found ? 'Sucht …' : found.error || (!found.items.length ? 'Nichts gefunden. Versuch ein anderes Wort, am besten auf Englisch.' : asked ? '' : 'Gerade beliebt in Deutschland:');
+      : !found ? 'Sucht …' : found.error || (!found.items.length ? 'Nichts gefunden. Versuch ein anderes Wort, am besten auf Englisch.' : page > 1 && !found.page ? 'Weitere Sounds zeigt DESKED erst ab Version 1.8 am PC.' : around ? 'Das waren alle. Es geht wieder von vorn los.' : asked ? '' : 'Gerade beliebt in Deutschland:');
+    more.disabled = !found;
   }
   function drawHits() {
     const items = view === 'find' && found?.items || [];
@@ -291,11 +295,15 @@ function openShelf({ root, scroller, send }) {
         const next = m.groups || [{ id: '', name: '', items: m.items }];
         edit.hidden = !m.groups; // DESKED 1.6 am PC kann noch nicht bearbeiten
         if (JSON.stringify(next) !== JSON.stringify(groups)) { groups = next; draw(); } else if (waiting) drawHits();
-        if (view === 'find' && !found) send({ t: 'find', text: asked }); // die Antwort ging mit der Verbindung verloren
+        if (view === 'find' && !found) ask(); // die Antwort ging mit der Verbindung verloren
         // ein Neuaufbau ohne Grund verschluckt den Tipp, der gerade läuft
       }
       if (m.t === 'audio') { playing = m.playing; tap.hidden = m.again === undefined; stops.setAttribute('aria-pressed', !m.again); restarts.setAttribute('aria-pressed', !!m.again); show(); }
-      if (m.t === 'found' && m.text === asked) { found = m; drawHits(); show(); }
+      if (m.t === 'found' && m.text === asked && (m.page ?? page) === page) { // PC-Apps vor 1.8 kennen nur die erste Seite
+        if (page > 1 && !m.error && !m.items.length) return search(asked, 1, true);
+        found = m; drawHits();
+        (scroller || list).scrollTop = 0; hits.scrollTop = 0;
+      }
       if (m.t === 'taken') {
         taking.delete(m.file);
         const r = found?.items.find((x) => x.file === m.file);

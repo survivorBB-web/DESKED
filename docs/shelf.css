@@ -16,6 +16,8 @@
 #shelf .shelf-line { min-width: 0; width: 100%; height: var(--control); padding: 0 10px; font: inherit; font-weight: 400; color: inherit; background: var(--field); border: 1px solid var(--edge); border-radius: 8px; caret-color: var(--ring); user-select: text; -webkit-user-select: text; }
 #shelf .shelf-line::placeholder { color: var(--soft); opacity: 1; }
 #shelf :is(button, input, select):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.shelf-more { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.shelf-more:disabled { opacity: .55; cursor: progress; }
 .shelf-form { flex: 1 1 14rem; display: flex; gap: 8px; }
 .shelf-into { flex: 1 1 100%; display: flex; align-items: center; gap: 10px; font-weight: 600; white-space: nowrap; }
 .shelf-note { color: var(--soft); }

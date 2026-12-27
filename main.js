@@ -8,6 +8,7 @@ const relay = require('./relay.js');
 const usage = require('./usage.js');
 const { place } = require('./arrange.js');
 const deck = require('./deck.js');
+const update = require('./update.js');
 const { tidy, fileName } = require('./docs/shelf.js');
 
 const run = promisify(execFile);
@@ -143,6 +144,33 @@ async function replaceOldIcon() {
   await shell.trashItem(old);
 }
 
+// ---- Updates ----
+const VERSION = require('./package.json').version, NEWS = require('./docs/version.json').notes, UPDATE = path.join(DATA, 'update');
+let offer = null, updating = false;
+ipcMain.handle('version', () => ({ version: VERSION, notes: NEWS }));
+ipcMain.handle('update', async () => {
+  try { const found = await update.latest(net.fetch, VERSION, process.versions.electron); if (!updating) offer = found; } catch (e) {
+    console.error('Update:', e.message);
+    return { error: 'Die Suche hat nicht geklappt. Prüfe dein Internet und versuch es noch einmal.' };
+  }
+  return { offer: offer && { version: offer.version, notes: offer.notes, whole: app.isPackaged && !offer.url } };
+});
+// '' = startet gleich neu
+ipcMain.handle('update-now', async () => {
+  if (!offer || updating) return 'Such zuerst nach Updates.';
+  if (app.isPackaged && !offer.url) { shell.openExternal('https://survivorbb-web.github.io/DESKED/'); return 'Die Webseite ist offen. Lade dort die ZIP-Datei, beende DESKED und ersetze den alten Ordner durch den neuen. Geräte, Tasten und Sounds bleiben.'; }
+  updating = true;
+  try {
+    // Aus dem Projektordner gestartet liegen die neuen Dateien schon da, es fehlt nur der Neustart.
+    if (app.isPackaged) await update.install(net.fetch, offer, __dirname, UPDATE);
+    else if (update.newer(offer.version, JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf8')).version)) throw new Error('Im Projektordner liegt noch die alte Version');
+  } catch (e) { console.error('Update:', e.message); updating = false; return 'Das Update ließ sich nicht einspielen. Deine Version läuft unverändert weiter.'; }
+  app.relaunch(); app.quit();
+  return '';
+});
+// Erst wenn die neue Version läuft, sind die Reste des Updates überflüssig.
+const cleanUp = () => { for (const dir of [UPDATE, __dirname + '.alt', __dirname + '.neu']) fs.rm(dir, { recursive: true, force: true }, () => {}); };
+
 // ---- Schlüssel ----
 ipcMain.handle('key', (_e, fresh) => {
   if (fresh) {
@@ -274,11 +302,11 @@ ipcMain.handle('sound', (_e, name) => {
 // MyInstants: Die Suchseite ist öffentlich, die Sounds sind einfache Dateien. Geladen wird nur von dort und nur aus dem Ordner der Sounds.
 const INSTANTS = 'https://www.myinstants.com', MAX_SOUND = 15e6;
 const fromInstants = (url, options) => net.fetch(url, { ...options, credentials: 'omit', signal: AbortSignal.timeout(15000) });
-ipcMain.handle('find', async (_e, text) => {
+ipcMain.handle('find', async (_e, text, page) => {
   const link = /myinstants\.com\/(?:\w+\/)?instant\/([^/?#]+?)(?:-\d+)?(?:[/?#]|$)/i.exec(text)?.[1]; // ein kopierter Link geht auch
   const words = (link ? link.replace(/-/g, ' ') : text).slice(0, 200);
   try {
-    const r = await fromInstants(words ? `${INSTANTS}/en/search/?name=${encodeURIComponent(words)}` : `${INSTANTS}/en/index/de/`);
+    const r = await fromInstants(words ? `${INSTANTS}/en/search/?name=${encodeURIComponent(words)}&page=${page}` : `${INSTANTS}/en/index/de/?page=${page}`);
     if (r.status === 404) return { html: '' }; // so antwortet die Suche ohne Treffer
     if (!r.ok) throw new Error('Status ' + r.status);
     return { html: await r.text() };
@@ -387,6 +415,7 @@ else {
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.on('closed', () => { win = null; });
     await win.loadFile('host.html');
+    if (app.isPackaged) cleanUp();
     watchClipboard();
     let fresh;
     fs.watch(SOUNDS, () => { clearTimeout(fresh); fresh = setTimeout(() => win?.webContents.send('sounds'), 400); }).on('error', () => {});

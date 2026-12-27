@@ -86,6 +86,11 @@
   #sound-note { color: var(--muted); }
   #mix-note:empty, #sound-note:empty { display: none; }
   #sound:not([data-part=mic]) #mike, #sound:not([data-part=shelf]) #shelf { display: none; }
+  #update .primary { align-self: flex-start; }
+  #news-title { margin-top: 22px; font-size: 15px; font-weight: 650; }
+  #news { margin: 4px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+  #news li { padding: 9px 0; border-bottom: 1px solid #D9DFEC; line-height: 1.45; }
+  #updates b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 7px; border-radius: 10px; background: #96322C; color: #fff; font-size: 13px; font-weight: 650; line-height: 1; vertical-align: 1px; }
   .adders { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
   .adders select { height: auto; border: 1.5px solid var(--light); border-radius: 9px; background: none; color: var(--main); font-weight: 600; text-align: center; }
   #new { display: flex; gap: 6px; margin-top: 8px; }
@@ -122,11 +127,11 @@
   .primary:hover { background: #2B4175; }
   .primary:disabled { opacity: .55; cursor: progress; }
   #relay-note { min-height: 44px; margin-top: 10px; color: #96322C; }
-  body:not(.relaying) #relay, body.relaying :is(#guide, #use, #more), body.relay-on #relay-setup, body:not(.relay-on) #relay-ready { display: none; }
+  body:not(.relaying) #relay, body.relaying :is(#guide, #use, #more, #updates), body.relay-on #relay-setup, body:not(.relay-on) #relay-ready { display: none; }
   body:not(.picture) .when-picture, body:not(.extended) .when-extend, body:not(.connected) .when-live, body.connected:not(.adding) #guide { display: none; }
   body.connected.adding #use { display: none; }
-  .view, body:not([data-view='']) :is(#use, #guide, #relay, #more, #net) { display: none; }
-  [data-view=clip] #clip, [data-view=deck] #deck, [data-view=sound] #sound { display: flex; }
+  .view, body:not([data-view='']) :is(#use, #guide, #relay, #more, #net, #updates) { display: none; }
+  [data-view=clip] #clip, [data-view=deck] #deck, [data-view=sound] #sound, [data-view=update] #update { display: flex; }
   [data-view=''] #back, body:not([data-view=clip].items) #clip-clear, body:not([data-view=sound]) .when-sound { display: none; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -224,6 +229,13 @@
     </div>
     <p id="sound-note" class="note" role="status"></p>
   </section>
+  <section id="update" class="view" aria-label="Updates">
+    <h2>Updates</h2>
+    <p id="update-note" role="status" class="muted"></p>
+    <button id="update-go" class="primary"></button>
+    <h3 id="news-title"></h3>
+    <ul id="news" aria-labelledby="news-title"></ul>
+  </section>
   <section id="relay" aria-label="Verbinden aus anderen Netzen">
     <h2>Verbinden aus anderen Netzen</h2>
     <p class="muted">Manche Netze lassen keinen direkten Weg zu, zum Beispiel Handy-Hotspots. Dann leitet Cloudflare das verschlüsselte Bild weiter.</p>
@@ -254,6 +266,7 @@
     <button id="clip-clear" title="Verlauf leeren: löscht die Texte auf PC und Gerät.">Verlauf leeren</button>
     <button id="more" class="when-live">Weiteres Gerät</button>
     <button id="net" title="Andere Netze: hilft, wenn „Dieses Netz blockiert die Verbindung“ erscheint.">Andere Netze</button>
+    <button id="updates" data-open="update" title="Updates: zeigt, was neu ist, und holt die neueste Version.">Updates</button>
   </div>
   <script src="docs/link.js"></script>
   <script src="docs/pair.js"></script>

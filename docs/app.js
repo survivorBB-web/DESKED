@@ -259,6 +259,32 @@ addEventListener('resize', resized);
 video.addEventListener('resize', fit);
 $('shared').addEventListener('blur', resized);
 
+// ---- Updates ----
+// Vom Home-Bildschirm bleibt die Seite oft tagelang im Speicher, und auch frisch geöffnet kommt sie bis zu zehn Minuten lang alt aus dem Cache.
+const VERSION = '1.8.0'; // wie in version.json, test/update.test.js vergleicht beide
+let away = 0;
+const newest = async () => (await (await fetch('version.json', { cache: 'no-store' })).json()).version;
+async function refresh() {
+  await Promise.all([...document.querySelectorAll('script[src], link[rel=stylesheet]')].map((e) => fetch(e.src || e.href, { cache: 'reload' }).then((r) => r.blob())));
+  location.reload();
+}
+// Von selbst je Version nur ein Versuch, sonst drohte eine Schleife, solange GitHub noch alte Dateien ausliefert.
+async function follow() {
+  try {
+    const v = await newest();
+    if (v === VERSION || sessionStorage.getItem('geholt') === v || $('shared').value || $('code').value || checking) return;
+    sessionStorage.setItem('geholt', v);
+    await refresh();
+  } catch (e) { console.warn(e); }
+}
+$('version').textContent = `Version ${VERSION}, nach Updates suchen`;
+$('version').onclick = async () => {
+  try { if (await newest() === VERSION) toast('Du hast die neueste Version'); else { toast('Wird aktualisiert …', true); await refresh(); } } catch { toast('Kein Internet'); }
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) away = Date.now(); else if (Date.now() - away > 60000) follow(); // nach einer Minute ist die Verbindung ohnehin weg
+});
+
 // ---- Start ----
 root.classList.toggle('on-pc', onPc);
 $('install').open = onPc;
@@ -306,3 +332,4 @@ function start() {
 }
 addEventListener('hashchange', start);
 start();
+follow();

@@ -121,6 +121,7 @@ function openBoard({ read, changed }) {
   // test: nur auf dem Kopfhörer, zum Anhören vor dem Hinzufügen
   async function toggle(id, test) {
     if (playing.has(id)) { stop(id); if (test || !again) return; }
+    if (again) [...playing.keys()].forEach(stop); // „Tippen startet neu“: immer nur ein Sound, der neue löst den alten ab
     if (playing.size >= 12) return;
     const run = { parts: [] };
     playing.set(id, run);
