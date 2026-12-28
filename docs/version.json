@@ -1,6 +1,6 @@
 {
-  "version": "1.8.1",
+  "version": "1.8.2",
   "notes": [
-    "Soundboard bearbeiten: Ein Klick auf einen Sound wählt ihn aus und spielt ihn ab. Nur du hörst ihn, andere nicht."
+    "Erweitern geht wieder. Der zweite Bildschirm schaltete sich nicht mehr ein, nachdem DESKED viele verschiedene Bildgrößen benutzt hatte."
   ]
 }

@@ -34,4 +34,14 @@ function edge(a, b) {
   if (w > 2 && near(a.y, b.y + b.h)) return { side: 'bottom', x, y: a.y, w, h: 0 };
   return null;
 }
-if (typeof module === 'object') module.exports = { place, edge };
+
+// Treibereinstellungen mit der Größe w × h. Von den selbst eingetragenen Größen (ohne Leerzeichen geschrieben) bleiben nur die letzten vier:
+// Bei zu vielen meldet der Treiber gar keinen Bildschirm mehr (gemessen: 14 Größen mal 7 Bildraten gehen, 15 nicht).
+function withSize(xml, w, h) {
+  const own = /<resolution><width>\d+<\/width><height>\d+<\/height><refresh_rate>60<\/refresh_rate><\/resolution>/g;
+  const want = `<resolution><width>${w}</width><height>${h}</height><refresh_rate>60</refresh_rate></resolution>`;
+  const base = xml.replace(own, ''), known = new RegExp(`<width>\\s*${w}\\s*</width>\\s*<height>\\s*${h}\\s*</height>`).test(base);
+  const keep = (xml.match(own) || []).filter((x) => x !== want).slice(known ? -4 : -3);
+  return base.replace('</resolutions>', keep.join('') + (known ? '' : want) + '</resolutions>');
+}
+if (typeof module === 'object') module.exports = { place, edge, withSize };

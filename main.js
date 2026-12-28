@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const relay = require('./relay.js');
 const usage = require('./usage.js');
-const { place } = require('./arrange.js');
+const { place, withSize } = require('./arrange.js');
 const deck = require('./deck.js');
 const update = require('./update.js');
 const { tidy, fileName } = require('./docs/shelf.js');
@@ -46,14 +46,14 @@ async function until(test, ms) {
   return false;
 }
 
-// Trägt die Größe in die Treibereinstellungen ein, falls sie dort fehlt. true = Treiber muss neu starten.
+// Trägt die Größe in die Treibereinstellungen ein. true = Der laufende Treiber kennt sie noch nicht und muss neu starten.
 function addMode(w, h) {
   const xml = fs.readFileSync(VDD_XML, 'utf8');
-  if (new RegExp(`<width>\\s*${w}\\s*</width>\\s*<height>\\s*${h}\\s*</height>`).test(xml)) return false;
+  const known = new RegExp(`<width>\\s*${w}\\s*</width>\\s*<height>\\s*${h}\\s*</height>`).test(xml), next = withSize(xml, w, h);
   const backup = path.join(DATA, 'vdd_settings.original.xml');
   if (!fs.existsSync(backup)) fs.writeFileSync(backup, xml);
-  fs.writeFileSync(VDD_XML, xml.replace('</resolutions>', `<resolution><width>${w}</width><height>${h}</height><refresh_rate>60</refresh_rate></resolution></resolutions>`));
-  return true;
+  if (next !== xml) fs.writeFileSync(VDD_XML, next);
+  return !known;
 }
 
 // ---- Anordnung ----
