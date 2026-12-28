@@ -1,6 +1,6 @@
 {
-  "version": "1.8.2",
+  "version": "1.8.3",
   "notes": [
-    "Erweitern geht wieder. Der zweite Bildschirm schaltete sich nicht mehr ein, nachdem DESKED viele verschiedene Bildgrößen benutzt hatte."
+    "Nach einem kurzen Funkloch läuft das Bild im eigenen Netz flüssig weiter. Vorher stockte es oft noch viele Sekunden, obwohl die Verbindung längst wieder gut war."
   ]
 }

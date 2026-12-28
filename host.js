@@ -441,6 +441,22 @@ async function limit(p) {
   await p.sender.setParameters(params);
 }
 
+// Gleich mit 6 Mbit/s beginnen statt mit 0,3; Chrome passt sich danach der Leitung an.
+// Setzt der Funk kurz aus, schätzt Chrome die Leitung danach auf unter 1 Mbit/s und schickt sekundenlang nur 5 Bilder/s, obwohl sie längst wieder frei ist.
+// Im eigenen Netz (p.near) gilt deshalb eine Untergrenze. Über Mobilfunk oder Umleitung nicht, dort kann die Leitung wirklich so schmal sein.
+const MIN_KBIT = 4000;
+const rates = (p) => ({ type: 'offer', sdp: p.sdp.replace(/(a=fmtp:\d+ [^\r\n]*packetization-mode[^\r\n]*)/g, `$1;x-google-start-bitrate=6000${p.near ? `;x-google-min-bitrate=${MIN_KBIT}` : ''}`) });
+async function checkNear(p, path) {
+  const rtt = path?.currentRoundTripTime, was = !!p.near;
+  p.lag = rtt > .1 ? (p.lag || 0) + 1 : 0; // Funklöcher dauern bis zu 15 s, erst drei Messungen in Folge heißen: Leitung dauerhaft voll
+  if (was && p.lag > 2) p.wait = Date.now() + 600000; // zu schmal für die Untergrenze: erst in 10 Minuten wieder versuchen
+  p.near = !p.relayed && !(p.wait > Date.now()) && (was || rtt < .01);
+  if (p.near === was || p.pc.signalingState !== 'stable') { p.near = was; return; }
+  // Dasselbe Angebot noch einmal, nur mit anderer Untergrenze. Das Gerät erfährt davon nichts, die Verbindung bleibt bestehen.
+  await p.pc.setRemoteDescription(rates(p));
+  await p.pc.setLocalDescription(await p.pc.createAnswer());
+}
+
 // Gibt das iPhone dem PC das Internet, liegt es am selben Kabel. Safari nennt dem PC aber nur seine Mobilfunk-Adresse, und der Weg liefe außen herum.
 // Die Adresse am Kabel steht fest, der Port steht im Angebot: Damit klopft der PC dort selbst an.
 function hotspot() { return pc.hotspot(); } // eigene Funktion, damit test/hotspot.js sie ersetzen kann
@@ -459,7 +475,7 @@ async function onOffer(m, via) {
   const at = Number(m.at) || 0;
   // Zwei Anfragen eines Geräts können sich unterwegs überholen. Dann zählt die neuere.
   if ([...peers].some((q) => q.id === m.device && q.at > at && q.at - at < 30000)) return;
-  const p = { at, pc: new RTCPeerConnection({ iceServers: [...ICE, ...relay] }), seen: Date.now(), role: 'mirror' };
+  const p = { at, sdp: m.sdp, pc: new RTCPeerConnection({ iceServers: [...ICE, ...relay] }), seen: Date.now(), role: 'mirror' };
   identify(p, m.device);
   peers.add(p);
   p.pc.ondatachannel = (e) => {
@@ -475,8 +491,7 @@ async function onOffer(m, via) {
   p.pc.onconnectionstatechange = () => { if (p.pc.connectionState === 'failed') drop(p); };
   try {
     await inOrder(async () => { if (wants(p.role) && !streams[p.role]) await capture(p.role); });
-    // Gleich mit 6 Mbit/s beginnen statt mit 0,3; Chrome passt sich danach der Leitung an.
-    await p.pc.setRemoteDescription({ type: 'offer', sdp: m.sdp.replace(/(a=fmtp:\d+ [^\r\n]*packetization-mode[^\r\n]*)/g, '$1;x-google-start-bitrate=6000') });
+    await p.pc.setRemoteDescription(rates(p));
     const tr = p.pc.getTransceivers()[0];
     tr.direction = 'sendonly';
     p.sender = tr.sender;
@@ -509,6 +524,7 @@ async function countRelay() {
     }
     p.relayed = !!active && viaRelay(active);
     if (p.relayed !== !!was) { render(); await limit(p); }
+    await checkNear(p, active).catch(console.error);
   }
   const now = await pc.usage(bytes);
   const gb = (n) => (n / 1e9).toLocaleString('de-DE', { maximumFractionDigits: n < 1e10 ? 1 : 0 });

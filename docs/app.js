@@ -261,7 +261,7 @@ $('shared').addEventListener('blur', resized);
 
 // ---- Updates ----
 // Vom Home-Bildschirm bleibt die Seite oft tagelang im Speicher, und auch frisch geöffnet kommt sie bis zu zehn Minuten lang alt aus dem Cache.
-const VERSION = '1.8.2'; // wie in version.json, test/update.test.js vergleicht beide
+const VERSION = '1.8.3'; // wie in version.json, test/update.test.js vergleicht beide
 let away = 0;
 const newest = async () => (await (await fetch('version.json', { cache: 'no-store' })).json()).version;
 async function refresh() {

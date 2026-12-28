@@ -1,7 +1,15 @@
 // Kleinster TURN-Server (RFC 8656, nur UDP und IPv4) zum Testen. Nicht für den echten Betrieb.
 const dgram = require('node:dgram'), crypto = require('node:crypto');
 const MAGIC = 0x2112a442, REALM = 'test', NONCE = 'nonce';
-module.exports = function turn(ip, user, pass) {
+// net = { mbit, queue }: So schmal ist der Weg zum Gerät, und so viele Bytes warten höchstens. mbit lässt sich im Lauf ändern.
+module.exports = function turn(ip, user, pass, net) {
+  const waiting = []; let full = 0, credit = 0, last = performance.now();
+  if (net) setInterval(() => {
+    const now = performance.now(), rate = net.mbit * 125;
+    credit = Math.min(credit + (now - last) * rate, Math.max(3000, rate * 20)); last = now;
+    while (waiting.length && waiting[0][0] <= credit) { const [size, go] = waiting.shift(); credit -= size; full -= size; go(); }
+  }, 1);
+  const ship = (size, go) => { if (!net) return go(); if (full + size <= net.queue) { full += size; waiting.push([size, go]); } };
   const key = crypto.createHash('md5').update(`${user}:${REALM}:${pass}`).digest();
   const clients = new Map(), stats = { bytes: 0, denied: 0 };
   const main = dgram.createSocket('udp4');
@@ -41,7 +49,7 @@ module.exports = function turn(ip, user, pass) {
         if (!n.allowed.has(p.address)) return;
         stats.bytes += d.length;
         const ch = [...n.channels].find(([, x]) => x.a === p.address && x.p === p.port);
-        if (ch) { const h = Buffer.alloc(4); h.writeUInt16BE(ch[0], 0); h.writeUInt16BE(d.length, 2); send(Buffer.concat([h, d])); }
+        if (ch) { const h = Buffer.alloc(4); h.writeUInt16BE(ch[0], 0); h.writeUInt16BE(d.length, 2); ship(d.length + 40, () => send(Buffer.concat([h, d]))); }
         else send(msg(0x17, crypto.randomBytes(12), [attr(0x12, xor(p.address, p.port)), attr(0x13, d)]));
       });
       return sock.bind(0, ip, () => send(msg(0x103, tid, [attr(0x16, xor(ip, sock.address().port)), attr(0x20, xor(from.address, from.port)), life], true)));
